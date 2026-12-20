@@ -4,13 +4,17 @@ import argparse
 from datetime import date, timedelta
 
 from src.collector.dart_client import (
+    fetch_dart_disclosures_raw,
+    fetch_dart_financials_raw,
+    parse_dart_raw,
     sync_dart_corp_codes,
     sync_disclosures,
     sync_financials,
 )
 from src.collector.krx_prices import backfill_prices, sync_prices, sync_stock_list
-from src.config import DB_PATH
+from src.config import DB_PATH, RAW_DART_DB_PATH
 from src.db.connection import db_session, vacuum_db
+from src.db.raw_dart import init_raw_dart_db, raw_dart_session
 from src.db.schema import init_db
 
 
@@ -24,25 +28,43 @@ def _fmt_date_int(val: int | None) -> str:
 def _print_db_status() -> None:
     with db_session() as conn:
         stock_cnt = conn.execute("SELECT COUNT(*) FROM stocks").fetchone()[0]
+        corp_cnt = conn.execute("SELECT COUNT(*) FROM stocks WHERE corp_code IS NOT NULL").fetchone()[0]
         price_cnt = conn.execute("SELECT COUNT(*) FROM daily_prices").fetchone()[0]
         done_cnt = conn.execute("SELECT COUNT(*) FROM price_backfill_state").fetchone()[0]
         date_range = conn.execute(
             "SELECT MIN(trade_date) AS min_dt, MAX(trade_date) AS max_dt FROM daily_prices"
         ).fetchone()
         fin_cnt = conn.execute("SELECT COUNT(*) FROM financials").fetchone()[0]
+        fin_years = conn.execute(
+            "SELECT MIN(bsns_year) AS min_y, MAX(bsns_year) AS max_y FROM financials"
+        ).fetchone()
         disc_cnt = conn.execute("SELECT COUNT(*) FROM disclosures").fetchone()[0]
 
     size_mb = (DB_PATH.stat().st_size / (1024 * 1024)) if DB_PATH.exists() else 0.0
-    print("=== SQLite DB 현황 ===")
+    print("=== SQLite DB 현황 (stock.db) ===")
     print(f"- DB 파일 크기: {size_mb:.2f} MB ({DB_PATH})")
-    print(f"- 종목 마스터(stocks): {stock_cnt:,}개")
+    print(f"- 종목 마스터(stocks): {stock_cnt:,}개 (DART 매핑: {corp_cnt:,}개)")
     print(f"- 10년 백필 완료 종목(price_backfill_state): {done_cnt:,} / {stock_cnt:,}개")
     print(
         f"- 일별 시세(daily_prices): {price_cnt:,}건 "
         f"({_fmt_date_int(date_range['min_dt'])} ~ {_fmt_date_int(date_range['max_dt'])})"
     )
-    print(f"- 재무제표(financials): {fin_cnt:,}건")
+    print(
+        f"- 재무제표(financials): {fin_cnt:,}건 "
+        f"({fin_years['min_y'] or '-'} ~ {fin_years['max_y'] or '-'})"
+    )
     print(f"- 공시(disclosures): {disc_cnt:,}건")
+
+    if RAW_DART_DB_PATH.exists():
+        raw_mb = RAW_DART_DB_PATH.stat().st_size / (1024 * 1024)
+        with raw_dart_session() as rconn:
+            raw_stats = rconn.execute(
+                "SELECT endpoint, COUNT(*) AS batches, SUM(item_count) AS items "
+                "FROM raw_dart_responses GROUP BY endpoint"
+            ).fetchall()
+        print(f"=== DART 원본 DB 현황 (raw_dart.db: {raw_mb:.2f} MB) ===")
+        for r in raw_stats:
+            print(f"- {r['endpoint']}: {r['batches']:,} 배치 / 원본 {r['items'] or 0:,}건")
 
 
 def main() -> None:
@@ -82,7 +104,32 @@ def main() -> None:
 
     sub.add_parser("sync-dart-corps", help="Sync DART corp_code mapping (requires API_K_DART)")
 
-    p_fin = sub.add_parser("sync-financials", help="Sync DART financials (requires API_K_DART)")
+    p_raw = sub.add_parser(
+        "fetch-dart-raw",
+        help="Stage 1: Fetch multi-year DART financials & disclosures raw JSON into raw_dart.db",
+    )
+    p_raw.add_argument("--start-year", type=int, default=2016, help="Start annual report year (default: 2016)")
+    p_raw.add_argument("--end-year", type=int, default=2025, help="End annual report year (default: 2025)")
+    p_raw.add_argument(
+        "--quarter-year",
+        type=int,
+        default=2026,
+        help="Latest year to also fetch 1Q/Half/3Q reports (default: 2026, 0 to skip)",
+    )
+    p_raw.add_argument(
+        "--disc-days",
+        type=int,
+        default=365,
+        help="Days of disclosures to fetch raw (default: 365, 0 to skip)",
+    )
+    p_raw.add_argument("--no-resume", action="store_true", help="Re-fetch already saved raw batches")
+
+    sub.add_parser(
+        "parse-dart-raw",
+        help="Stage 2: Parse raw_dart.db into stock.db (0 API calls!)",
+    )
+
+    p_fin = sub.add_parser("sync-financials", help="Fetch + parse single DART financial report")
     p_fin.add_argument("--year", type=int, required=True, help="Business year (e.g. 2025)")
     p_fin.add_argument(
         "--reprt",
@@ -92,14 +139,15 @@ def main() -> None:
     )
     p_fin.add_argument("--codes", nargs="+", help="Optional list of 6-digit stock codes")
 
-    p_disc = sub.add_parser("sync-disclosures", help="Sync DART disclosures (requires API_K_DART)")
+    p_disc = sub.add_parser("sync-disclosures", help="Fetch + parse recent DART disclosures")
     p_disc.add_argument("--days", type=int, default=7, help="Lookback days (default: 7)")
 
     args = parser.parse_args()
 
     if args.command == "init-db":
         init_db()
-        print("SQLite DB 초기화 완료.")
+        init_raw_dart_db()
+        print("SQLite DB 초기화 완료 (stock.db + raw_dart.db).")
     elif args.command == "status":
         init_db()
         _print_db_status()
@@ -129,6 +177,27 @@ def main() -> None:
         init_db()
         matched = sync_dart_corp_codes()
         print(f"DART corp_code 매핑 완료: {matched}개 종목 매칭")
+    elif args.command == "fetch-dart-raw":
+        init_db()
+        init_raw_dart_db()
+        pairs = [(y, "11011") for y in range(args.start_year, args.end_year + 1)]
+        if args.quarter_year and args.quarter_year > 0:
+            pairs.extend(
+                [
+                    (args.quarter_year, "11013"),  # 1Q
+                    (args.quarter_year, "11012"),  # 반기
+                    (args.quarter_year, "11014"),  # 3Q
+                ]
+            )
+        fin_res = fetch_dart_financials_raw(pairs, resume=not args.no_resume)
+        print(f"재무 원본 수집 완료: {fin_res}")
+        if args.disc_days > 0:
+            disc_res = fetch_dart_disclosures_raw(days=args.disc_days, resume=not args.no_resume)
+            print(f"공시 원본 수집 완료: {disc_res}")
+    elif args.command == "parse-dart-raw":
+        init_db()
+        res = parse_dart_raw()
+        print(f"원본 파싱 완료 (API 호출 0건): {res}")
     elif args.command == "sync-financials":
         init_db()
         count = sync_financials(bsns_year=args.year, reprt_code=args.reprt, stock_codes=args.codes)

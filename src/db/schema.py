@@ -43,9 +43,16 @@ CREATE TABLE IF NOT EXISTS financials (
     total_assets INTEGER,
     total_liabilities INTEGER,
     total_equity INTEGER,
+    current_assets INTEGER,
+    current_liabilities INTEGER,
+    capital_stock INTEGER,
+    retained_earnings INTEGER,
     roe REAL,
+    roa REAL,
     operating_margin REAL,
     debt_ratio REAL,
+    current_ratio REAL,
+    capital_impaired INTEGER NOT NULL DEFAULT 0,
     revenue_yoy REAL,
     op_yoy REAL,
     updated_at TEXT NOT NULL,
@@ -120,6 +127,23 @@ CREATE TABLE IF NOT EXISTS price_backfill_state (
 """
 
 
+FINANCIALS_MIGRATION_COLUMNS = [
+    ("current_assets", "INTEGER"),
+    ("current_liabilities", "INTEGER"),
+    ("capital_stock", "INTEGER"),
+    ("retained_earnings", "INTEGER"),
+    ("roa", "REAL"),
+    ("current_ratio", "REAL"),
+    ("capital_impaired", "INTEGER NOT NULL DEFAULT 0"),
+]
+
+
 def init_db(db_path: Path | None = None) -> None:
     with db_session(db_path) as conn:
         conn.executescript(SCHEMA_SQL)
+        existing_cols = {
+            r["name"] for r in conn.execute("PRAGMA table_info(financials)").fetchall()
+        }
+        for col_name, col_def in FINANCIALS_MIGRATION_COLUMNS:
+            if col_name not in existing_cols:
+                conn.execute(f"ALTER TABLE financials ADD COLUMN {col_name} {col_def}")
