@@ -24,7 +24,11 @@ fi
 
 echo "=== [3/4] 디렉토리 및 .env 준비 ==="
 mkdir -p data logs
-if [ ! -f ".env" ]; then
+SECRET_ENV="${HOME}/.secrets/stock.env"
+if [ -f "${SECRET_ENV}" ]; then
+  ln -sfn "${SECRET_ENV}" .env
+  echo ".env 심볼릭 링크 연결 완료 -> ${SECRET_ENV}"
+elif [ ! -f ".env" ]; then
   cp .env.example .env
   echo ".env 파일 생성 완료 (추후 API_K_DART 키 입력 가능)"
 fi
