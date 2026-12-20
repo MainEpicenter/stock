@@ -127,14 +127,15 @@ def _export_macro_json(conn, target_dir: Path, generated_at: str) -> None:
     ).fetchall():
         by_sid.setdefault(r["series_id"], []).append((r["obs_date"], float(r["value"])))
 
-    # Compute KR - US Policy Rate spread (monthly aligned by YYYY-MM)
-    kr_rate_m = {d[:7]: v for d, v in by_sid.get("KR_BASE_RATE", [])}
-    us_rate_m = {d[:7]: v for d, v in by_sid.get("US_FED_RATE", [])}
-    spread_pts: list[tuple[str, float]] = []
-    for ym in sorted(set(kr_rate_m) & set(us_rate_m)):
-        spread_pts.append((f"{ym}-01", round(kr_rate_m[ym] - us_rate_m[ym], 2)))
-    if spread_pts:
-        by_sid["KR_US_SPREAD"] = spread_pts
+    # Compute KR - US spread fallback only if not already stored in macro_series
+    if "KR_US_SPREAD" not in by_sid:
+        kr_rate_m = {d[:7]: v for d, v in by_sid.get("KR_BASE_RATE", [])}
+        us_rate_m = {d[:7]: v for d, v in by_sid.get("US_FED_RATE", [])}
+        spread_pts: list[tuple[str, float]] = []
+        for ym in sorted(set(kr_rate_m) & set(us_rate_m)):
+            spread_pts.append((f"{ym}-01", round(kr_rate_m[ym] - us_rate_m[ym], 2)))
+        if spread_pts:
+            by_sid["KR_US_SPREAD"] = spread_pts
 
     cards = {sid: _macro_card_stats(pts) for sid, pts in by_sid.items()}
     series = {sid: _compress_macro_series(pts) for sid, pts in by_sid.items()}
