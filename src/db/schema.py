@@ -5,7 +5,10 @@ SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS stocks (
     stock_id INTEGER PRIMARY KEY AUTOINCREMENT,
     stock_code TEXT NOT NULL UNIQUE,
+    country TEXT NOT NULL DEFAULT 'KR',
+    currency TEXT NOT NULL DEFAULT 'KRW',
     corp_code TEXT,
+    cik TEXT,
     name TEXT NOT NULL,
     market TEXT NOT NULL,
     sector TEXT,
@@ -47,6 +50,7 @@ CREATE TABLE IF NOT EXISTS financials (
     current_liabilities INTEGER,
     capital_stock INTEGER,
     retained_earnings INTEGER,
+    operating_cash_flow INTEGER,
     roe REAL,
     roa REAL,
     operating_margin REAL,
@@ -151,11 +155,18 @@ CREATE TABLE IF NOT EXISTS price_backfill_state (
 """
 
 
+STOCKS_MIGRATION_COLUMNS = [
+    ("country", "TEXT NOT NULL DEFAULT 'KR'"),
+    ("currency", "TEXT NOT NULL DEFAULT 'KRW'"),
+    ("cik", "TEXT"),
+]
+
 FINANCIALS_MIGRATION_COLUMNS = [
     ("current_assets", "INTEGER"),
     ("current_liabilities", "INTEGER"),
     ("capital_stock", "INTEGER"),
     ("retained_earnings", "INTEGER"),
+    ("operating_cash_flow", "INTEGER"),
     ("roa", "REAL"),
     ("current_ratio", "REAL"),
     ("capital_impaired", "INTEGER NOT NULL DEFAULT 0"),
@@ -200,5 +211,8 @@ def _migrate_columns(conn, table: str, cols: list[tuple[str, str]]) -> None:
 def init_db(db_path: Path | None = None) -> None:
     with db_session(db_path) as conn:
         conn.executescript(SCHEMA_SQL)
+        _migrate_columns(conn, "stocks", STOCKS_MIGRATION_COLUMNS)
         _migrate_columns(conn, "financials", FINANCIALS_MIGRATION_COLUMNS)
         _migrate_columns(conn, "daily_metrics", DAILY_METRICS_MIGRATION_COLUMNS)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_stocks_cik ON stocks(cik)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_stocks_country ON stocks(country)")

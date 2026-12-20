@@ -81,13 +81,13 @@ def compute_all_metrics(stock_codes: list[str] | None = None) -> int:
         if stock_codes:
             placeholders = ",".join("?" for _ in stock_codes)
             stocks = conn.execute(
-                f"SELECT stock_id, stock_code, market_cap, shares_outstanding "
+                f"SELECT stock_id, stock_code, currency, market_cap, shares_outstanding "
                 f"FROM stocks WHERE stock_code IN ({placeholders})",
                 stock_codes,
             ).fetchall()
         else:
             stocks = conn.execute(
-                "SELECT stock_id, stock_code, market_cap, shares_outstanding "
+                "SELECT stock_id, stock_code, currency, market_cap, shares_outstanding "
                 "FROM stocks WHERE is_active = 1"
             ).fetchall()
 
@@ -122,6 +122,8 @@ def compute_all_metrics(stock_codes: list[str] | None = None) -> int:
         for st in stocks:
             stock_id = int(st["stock_id"])
             code = st["stock_code"]
+            currency = st["currency"] or "KRW"
+            price_divisor = 100.0 if currency == "USD" else 1.0
             shares = int(st["shares_outstanding"]) if st["shares_outstanding"] else None
             stored_mcap = int(st["market_cap"]) if st["market_cap"] else None
 
@@ -144,7 +146,8 @@ def compute_all_metrics(stock_codes: list[str] | None = None) -> int:
 
             as_of_date = dates[-1]
             cur_close = closes[-1]
-            mcap = stored_mcap or (cur_close * shares if shares else None)
+            cur_price_unit = cur_close / price_divisor
+            mcap = stored_mcap or (int(round(cur_price_unit * shares)) if shares else None)
 
             # Returns
             ret_1d = _pct_change(cur_close, closes[-2]) if len(closes) >= 2 else None
@@ -273,7 +276,7 @@ def compute_all_metrics(stock_codes: list[str] | None = None) -> int:
                         yc = ye_close.get(y)
                         if not yc or yc <= 0:
                             continue
-                        approx_mcap = yc * shares
+                        approx_mcap = (yc / price_divisor) * shares
                         if r.get("total_equity") and r["total_equity"] > 0:
                             hist_pbrs.append(approx_mcap / r["total_equity"])
                         if r.get("net_income") and r["net_income"] > 0:
@@ -412,17 +415,24 @@ def compute_all_metrics(stock_codes: list[str] | None = None) -> int:
     return len(out_rows)
 
 
-def screen_stocks(preset: str = "growth", limit: int = 20) -> list[dict[str, Any]]:
+def screen_stocks(
+    preset: str = "growth", limit: int = 20, country: str | None = None
+) -> list[dict[str, Any]]:
     """Run preset screening queries against daily_metrics."""
+    country_clause = "AND s.country = ?" if country else ""
+    params: list[Any] = [country.upper()] if country else []
+    params.append(limit)
+
     if preset == "growth":
-        sql = """
-            SELECT s.stock_code, s.name, s.market, m.close,
-                   ROUND(m.market_cap / 1e8, 0) AS mcap_eok,
+        sql = f"""
+            SELECT s.country, s.stock_code, s.name, s.market,
+                   CASE WHEN s.currency = 'USD' THEN ROUND(m.close / 100.0, 2) ELSE m.close END AS price,
                    m.latest_roe, m.roe_5y_avg, m.rev_cagr_3y, m.op_cagr_3y,
                    m.latest_debt_ratio, m.per, m.peg, m.ret_1m
             FROM daily_metrics m
             JOIN stocks s ON s.stock_code = m.stock_code
             WHERE s.is_financial = 0
+              {country_clause}
               AND m.capital_impaired = 0
               AND m.risk_disclosure_30d = 0
               AND m.latest_roe >= 12
@@ -434,14 +444,15 @@ def screen_stocks(preset: str = "growth", limit: int = 20) -> list[dict[str, Any
             LIMIT ?
         """
     elif preset == "fallen_quality":
-        sql = """
-            SELECT s.stock_code, s.name, s.market, m.close,
-                   ROUND(m.market_cap / 1e8, 0) AS mcap_eok,
+        sql = f"""
+            SELECT s.country, s.stock_code, s.name, s.market,
+                   CASE WHEN s.currency = 'USD' THEN ROUND(m.close / 100.0, 2) ELSE m.close END AS price,
                    m.mdd_52w, m.ret_1m, m.rsi_14,
                    m.latest_roe, m.roe_5y_avg, m.pbr, m.pbr_10y_pct, m.latest_current_ratio
             FROM daily_metrics m
             JOIN stocks s ON s.stock_code = m.stock_code
             WHERE s.is_financial = 0
+              {country_clause}
               AND m.capital_impaired = 0
               AND m.risk_disclosure_90d = 0
               AND m.mdd_52w <= -25
@@ -452,14 +463,15 @@ def screen_stocks(preset: str = "growth", limit: int = 20) -> list[dict[str, Any
             LIMIT ?
         """
     elif preset == "undervalued_band":
-        sql = """
-            SELECT s.stock_code, s.name, s.market, m.close,
-                   ROUND(m.market_cap / 1e8, 0) AS mcap_eok,
+        sql = f"""
+            SELECT s.country, s.stock_code, s.name, s.market,
+                   CASE WHEN s.currency = 'USD' THEN ROUND(m.close / 100.0, 2) ELSE m.close END AS price,
                    m.pbr, m.pbr_10y_pct, m.per, m.per_10y_pct,
                    m.roe_5y_avg, m.latest_roe, m.mdd_52w
             FROM daily_metrics m
             JOIN stocks s ON s.stock_code = m.stock_code
             WHERE s.is_financial = 0
+              {country_clause}
               AND m.capital_impaired = 0
               AND m.risk_disclosure_90d = 0
               AND m.pbr_10y_pct IS NOT NULL
@@ -473,4 +485,4 @@ def screen_stocks(preset: str = "growth", limit: int = 20) -> list[dict[str, Any
         raise ValueError(f"알 수 없는 프리셋: {preset}")
 
     with db_session() as conn:
-        return [dict(r) for r in conn.execute(sql, (limit,)).fetchall()]
+        return [dict(r) for r in conn.execute(sql, params).fetchall()]

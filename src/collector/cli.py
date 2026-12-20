@@ -13,9 +13,12 @@ from src.collector.dart_client import (
     sync_financials,
 )
 from src.collector.krx_prices import backfill_prices, sync_prices, sync_stock_list
-from src.config import DB_PATH, RAW_DART_DB_PATH
+from src.collector.sec_client import fetch_sec_raw, parse_sec_raw
+from src.collector.us_prices import backfill_us_prices, sync_us_stock_list
+from src.config import DB_PATH, RAW_DART_DB_PATH, RAW_SEC_DB_PATH
 from src.db.connection import db_session, vacuum_db
 from src.db.raw_dart import init_raw_dart_db, raw_dart_session
+from src.db.raw_sec import init_raw_sec_db, raw_sec_session
 from src.db.schema import init_db
 
 
@@ -28,8 +31,13 @@ def _fmt_date_int(val: int | None) -> str:
 
 def _print_db_status() -> None:
     with db_session() as conn:
+        country_rows = conn.execute(
+            "SELECT country, COUNT(*) AS cnt, "
+            "SUM(CASE WHEN corp_code IS NOT NULL THEN 1 ELSE 0 END) AS dart_cnt, "
+            "SUM(CASE WHEN cik IS NOT NULL THEN 1 ELSE 0 END) AS sec_cnt "
+            "FROM stocks GROUP BY country"
+        ).fetchall()
         stock_cnt = conn.execute("SELECT COUNT(*) FROM stocks").fetchone()[0]
-        corp_cnt = conn.execute("SELECT COUNT(*) FROM stocks WHERE corp_code IS NOT NULL").fetchone()[0]
         price_cnt = conn.execute("SELECT COUNT(*) FROM daily_prices").fetchone()[0]
         done_cnt = conn.execute("SELECT COUNT(*) FROM price_backfill_state").fetchone()[0]
         date_range = conn.execute(
@@ -40,11 +48,14 @@ def _print_db_status() -> None:
             "SELECT MIN(bsns_year) AS min_y, MAX(bsns_year) AS max_y FROM financials"
         ).fetchone()
         disc_cnt = conn.execute("SELECT COUNT(*) FROM disclosures").fetchone()[0]
+        metrics_cnt = conn.execute("SELECT COUNT(*) FROM daily_metrics").fetchone()[0]
 
     size_mb = (DB_PATH.stat().st_size / (1024 * 1024)) if DB_PATH.exists() else 0.0
     print("=== SQLite DB 현황 (stock.db) ===")
     print(f"- DB 파일 크기: {size_mb:.2f} MB ({DB_PATH})")
-    print(f"- 종목 마스터(stocks): {stock_cnt:,}개 (DART 매핑: {corp_cnt:,}개)")
+    for r in country_rows:
+        extra = f"DART: {r['dart_cnt']:,}" if r["country"] == "KR" else f"SEC CIK: {r['sec_cnt']:,}"
+        print(f"- 종목 마스터[{r['country']}]: {r['cnt']:,}개 ({extra})")
     print(f"- 10년 백필 완료 종목(price_backfill_state): {done_cnt:,} / {stock_cnt:,}개")
     print(
         f"- 일별 시세(daily_prices): {price_cnt:,}건 "
@@ -54,7 +65,7 @@ def _print_db_status() -> None:
         f"- 재무제표(financials): {fin_cnt:,}건 "
         f"({fin_years['min_y'] or '-'} ~ {fin_years['max_y'] or '-'})"
     )
-    print(f"- 공시(disclosures): {disc_cnt:,}건")
+    print(f"- 공시(disclosures): {disc_cnt:,}건 | 지표(daily_metrics): {metrics_cnt:,}개")
 
     if RAW_DART_DB_PATH.exists():
         raw_mb = RAW_DART_DB_PATH.stat().st_size / (1024 * 1024)
@@ -66,6 +77,13 @@ def _print_db_status() -> None:
         print(f"=== DART 원본 DB 현황 (raw_dart.db: {raw_mb:.2f} MB) ===")
         for r in raw_stats:
             print(f"- {r['endpoint']}: {r['batches']:,} 배치 / 원본 {r['items'] or 0:,}건")
+
+    if RAW_SEC_DB_PATH.exists():
+        sec_mb = RAW_SEC_DB_PATH.stat().st_size / (1024 * 1024)
+        with raw_sec_session() as rconn:
+            sec_cnt = rconn.execute("SELECT COUNT(*) FROM raw_sec_companyfacts").fetchone()[0]
+        print(f"=== SEC 원본 DB 현황 (raw_sec.db: {sec_mb:.2f} MB) ===")
+        print(f"- companyfacts: {sec_cnt:,}개 기업 저장")
 
 
 def main() -> None:
@@ -156,7 +174,30 @@ def main() -> None:
         choices=["growth", "fallen_quality", "undervalued_band"],
         help="growth | fallen_quality | undervalued_band",
     )
+    p_screen.add_argument("--country", choices=["KR", "US"], default=None, help="Filter by country (KR or US)")
     p_screen.add_argument("--limit", type=int, default=20, help="Max rows to display")
+
+    p_us_stocks = sub.add_parser("sync-us-stocks", help="Sync US stock master + SEC CIK mapping")
+    p_us_stocks.add_argument(
+        "--universe",
+        default="sp500_ndx100",
+        choices=["sp500_ndx100", "all"],
+        help="sp500_ndx100 (~520 stocks) or all (NYSE+NASDAQ)",
+    )
+
+    p_us_prices = sub.add_parser("backfill-us-prices", help="Resumable 10y US adjusted price backfill (cents)")
+    p_us_prices.add_argument("--years", type=int, default=10, help="Years to backfill (default: 10)")
+    p_us_prices.add_argument("--tickers", nargs="+", help="Optional list of US tickers (e.g. AAPL NVDA MSFT)")
+    p_us_prices.add_argument("--no-resume", action="store_true", help="Force re-fetch completed tickers")
+    p_us_prices.add_argument("--delay", type=float, default=None, help="Delay seconds between requests")
+
+    p_sec_raw = sub.add_parser("fetch-sec-raw", help="Stage 1: Fetch SEC EDGAR companyfacts into raw_sec.db")
+    p_sec_raw.add_argument("--tickers", nargs="+", help="Optional list of US tickers")
+    p_sec_raw.add_argument("--no-resume", action="store_true", help="Re-fetch already saved CIKs")
+    p_sec_raw.add_argument("--delay", type=float, default=None, help="Delay seconds (min 0.12s)")
+
+    p_sec_parse = sub.add_parser("parse-sec-raw", help="Stage 2: Parse raw_sec.db into stock.db (0 API calls!)")
+    p_sec_parse.add_argument("--min-year", type=int, default=2016, help="Earliest fiscal year (default: 2016)")
 
     args = parser.parse_args()
 
@@ -230,13 +271,34 @@ def main() -> None:
         print(f"지표 계산 완료 (daily_metrics): {count:,}개 종목 갱신")
     elif args.command == "screen":
         init_db()
-        rows = screen_stocks(preset=args.preset, limit=args.limit)
+        rows = screen_stocks(preset=args.preset, limit=args.limit, country=args.country)
         if not rows:
             print(f"[{args.preset}] 조건에 맞는 종목이 없습니다. (먼저 compute-metrics를 실행하세요)")
         else:
             from tabulate import tabulate
-            print(f"=== Screener Preset: {args.preset} (상위 {len(rows)}개) ===")
+            print(f"=== Screener Preset: {args.preset} ({args.country or 'ALL'}, 상위 {len(rows)}개) ===")
             print(tabulate(rows, headers="keys", tablefmt="github"))
+    elif args.command == "sync-us-stocks":
+        init_db()
+        sync_us_stock_list(universe=args.universe)
+    elif args.command == "backfill-us-prices":
+        init_db()
+        res = backfill_us_prices(
+            years=args.years,
+            tickers=args.tickers,
+            resume=not args.no_resume,
+            delay=args.delay,
+        )
+        print(f"미국 주가 백필 결과: {res}")
+    elif args.command == "fetch-sec-raw":
+        init_db()
+        init_raw_sec_db()
+        res = fetch_sec_raw(tickers=args.tickers, resume=not args.no_resume, delay=args.delay)
+        print(f"SEC 원본 수집 결과: {res}")
+    elif args.command == "parse-sec-raw":
+        init_db()
+        res = parse_sec_raw(min_year=args.min_year)
+        print(f"SEC 원본 파싱 완료 (API 호출 0건): {res}")
 
 
 if __name__ == "__main__":

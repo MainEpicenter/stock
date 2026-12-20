@@ -244,7 +244,7 @@ def backfill_prices(
         else:
             targets = conn.execute(
                 "SELECT stock_id, stock_code, name FROM stocks "
-                "WHERE is_active = 1 ORDER BY market_cap DESC"
+                "WHERE country = 'KR' AND is_active = 1 ORDER BY market_cap DESC"
             ).fetchall()
 
         done_ids: set[int] = set()
@@ -375,7 +375,8 @@ def sync_prices(
             targets = [
                 (int(r["stock_id"]), r["stock_code"])
                 for r in conn.execute(
-                    "SELECT stock_id, stock_code FROM stocks WHERE is_active = 1 ORDER BY market_cap DESC"
+                    "SELECT stock_id, stock_code FROM stocks "
+                    "WHERE country = 'KR' AND is_active = 1 ORDER BY market_cap DESC"
                 ).fetchall()
             ]
 
