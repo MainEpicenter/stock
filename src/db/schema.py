@@ -86,21 +86,45 @@ CREATE TABLE IF NOT EXISTS daily_metrics (
     ret_1w REAL,
     ret_1m REAL,
     ret_3m REAL,
+    ret_1y REAL,
     mdd_52w REAL,
+    mdd_3y REAL,
     ma20 REAL,
     ma60 REAL,
     ma120 REAL,
+    ma240 REAL,
     disp_20 REAL,
     disp_60 REAL,
+    disp_120 REAL,
+    rsi_14 REAL,
     vol_ratio_20d REAL,
+    latest_bsns_year INTEGER,
     latest_roe REAL,
+    latest_roa REAL,
     latest_op_margin REAL,
     latest_debt_ratio REAL,
+    latest_current_ratio REAL,
     latest_rev_yoy REAL,
     latest_op_yoy REAL,
+    capital_impaired INTEGER NOT NULL DEFAULT 0,
+    retained_earnings_ratio REAL,
+    roe_3y_avg REAL,
+    roe_5y_avg REAL,
+    rev_cagr_3y REAL,
+    op_cagr_3y REAL,
+    rev_cagr_5y REAL,
+    op_margin_chg_3y REAL,
+    consec_profit_years INTEGER NOT NULL DEFAULT 0,
+    consec_rev_growth_years INTEGER NOT NULL DEFAULT 0,
     per REAL,
     pbr REAL,
+    psr REAL,
+    peg REAL,
+    pbr_10y_pct REAL,
+    per_10y_pct REAL,
     risk_disclosure_30d INTEGER NOT NULL DEFAULT 0,
+    risk_disclosure_90d INTEGER NOT NULL DEFAULT 0,
+    positive_disclosure_30d INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT NOT NULL,
     FOREIGN KEY (stock_code) REFERENCES stocks(stock_code) ON DELETE CASCADE
 );
@@ -138,12 +162,43 @@ FINANCIALS_MIGRATION_COLUMNS = [
 ]
 
 
+DAILY_METRICS_MIGRATION_COLUMNS = [
+    ("ret_1y", "REAL"),
+    ("mdd_3y", "REAL"),
+    ("ma240", "REAL"),
+    ("disp_120", "REAL"),
+    ("rsi_14", "REAL"),
+    ("latest_bsns_year", "INTEGER"),
+    ("latest_roa", "REAL"),
+    ("latest_current_ratio", "REAL"),
+    ("capital_impaired", "INTEGER NOT NULL DEFAULT 0"),
+    ("retained_earnings_ratio", "REAL"),
+    ("roe_3y_avg", "REAL"),
+    ("roe_5y_avg", "REAL"),
+    ("rev_cagr_3y", "REAL"),
+    ("op_cagr_3y", "REAL"),
+    ("rev_cagr_5y", "REAL"),
+    ("op_margin_chg_3y", "REAL"),
+    ("consec_profit_years", "INTEGER NOT NULL DEFAULT 0"),
+    ("consec_rev_growth_years", "INTEGER NOT NULL DEFAULT 0"),
+    ("psr", "REAL"),
+    ("peg", "REAL"),
+    ("pbr_10y_pct", "REAL"),
+    ("per_10y_pct", "REAL"),
+    ("risk_disclosure_90d", "INTEGER NOT NULL DEFAULT 0"),
+    ("positive_disclosure_30d", "INTEGER NOT NULL DEFAULT 0"),
+]
+
+
+def _migrate_columns(conn, table: str, cols: list[tuple[str, str]]) -> None:
+    existing = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    for col_name, col_def in cols:
+        if col_name not in existing:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {col_name} {col_def}")
+
+
 def init_db(db_path: Path | None = None) -> None:
     with db_session(db_path) as conn:
         conn.executescript(SCHEMA_SQL)
-        existing_cols = {
-            r["name"] for r in conn.execute("PRAGMA table_info(financials)").fetchall()
-        }
-        for col_name, col_def in FINANCIALS_MIGRATION_COLUMNS:
-            if col_name not in existing_cols:
-                conn.execute(f"ALTER TABLE financials ADD COLUMN {col_name} {col_def}")
+        _migrate_columns(conn, "financials", FINANCIALS_MIGRATION_COLUMNS)
+        _migrate_columns(conn, "daily_metrics", DAILY_METRICS_MIGRATION_COLUMNS)

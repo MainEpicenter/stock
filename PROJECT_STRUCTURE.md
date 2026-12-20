@@ -11,13 +11,16 @@
 ├── README.md                         # 프로젝트 개요 및 CLI 명령어
 ├── PROJECT_STRUCTURE.md              # 현재 문서 (파일 구조 + 라즈베리파이 배포 가이드)
 ├── data/
-│   └── stock.db                      # SQLite DB (WAL + WITHOUT ROWID + INTEGER 최적화, 약 150~200MB)
+│   ├── stock.db                      # SQLite DB (WAL + WITHOUT ROWID + INTEGER 최적화, 정제·분석용)
+│   └── raw_dart.db                   # OpenDART 원본 JSON zlib 압축 보관 DB (재파싱용, ~15~25MB)
 ├── logs/
-│   ├── backfill_10y_YYYYMMDD_*.log   # 10년 백필 실행 로그
+│   ├── backfill_10y_YYYYMMDD_*.log   # 10년 주가 백필 실행 로그
+│   ├── dart_10y_YYYYMMDD_*.log       # DART 10년 원본 수집 및 파싱 로그
 │   └── daily_sync_YYYYMMDD.log       # 일일 cron 증분 수집 로그
 ├── scripts/
-│   ├── setup_pi.sh                   # 라즈베리파이 초기 환경 구성 (.venv, tmux, DB 초기화)
-│   ├── run_backfill_10y_tmux.sh      # 10년 주가 백필을 tmux 백그라운드 세션으로 실행
+│   ├── setup_pi.sh                   # 라즈베리파이 초기 환경 구성 (.venv, tmux, ~/.secrets/stock.env 링크)
+│   ├── run_backfill_10y_tmux.sh      # 10년 주가 백필을 tmux 세션(stock_backfill)으로 실행
+│   ├── run_dart_10y_tmux.sh          # DART 10년 원본 수집+파싱을 tmux 세션(dart_backfill)으로 실행
 │   └── run_daily_sync.sh             # 장 마감 후 일일 증분 수집 (cron 등록용)
 └── src/
     ├── __init__.py

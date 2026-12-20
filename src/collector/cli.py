@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 from datetime import date, timedelta
 
+from src.analytics.metrics import compute_all_metrics, screen_stocks
 from src.collector.dart_client import (
     fetch_dart_disclosures_raw,
     fetch_dart_financials_raw,
@@ -142,6 +143,21 @@ def main() -> None:
     p_disc = sub.add_parser("sync-disclosures", help="Fetch + parse recent DART disclosures")
     p_disc.add_argument("--days", type=int, default=7, help="Lookback days (default: 7)")
 
+    p_metrics = sub.add_parser(
+        "compute-metrics",
+        help="Phase 2: Compute daily_metrics (returns, MDD, RSI, CAGR, ROE avg, 10y valuation band)",
+    )
+    p_metrics.add_argument("--codes", nargs="+", help="Optional list of 6-digit stock codes")
+
+    p_screen = sub.add_parser("screen", help="Run preset stock screeners on daily_metrics")
+    p_screen.add_argument(
+        "--preset",
+        default="growth",
+        choices=["growth", "fallen_quality", "undervalued_band"],
+        help="growth | fallen_quality | undervalued_band",
+    )
+    p_screen.add_argument("--limit", type=int, default=20, help="Max rows to display")
+
     args = parser.parse_args()
 
     if args.command == "init-db":
@@ -208,6 +224,19 @@ def main() -> None:
         bgn_de = (date.today() - timedelta(days=args.days)).strftime("%Y%m%d")
         count = sync_disclosures(bgn_de=bgn_de, end_de=end_de)
         print(f"DART 공시 동기화 완료 ({bgn_de}~{end_de}): {count}건")
+    elif args.command == "compute-metrics":
+        init_db()
+        count = compute_all_metrics(stock_codes=args.codes)
+        print(f"지표 계산 완료 (daily_metrics): {count:,}개 종목 갱신")
+    elif args.command == "screen":
+        init_db()
+        rows = screen_stocks(preset=args.preset, limit=args.limit)
+        if not rows:
+            print(f"[{args.preset}] 조건에 맞는 종목이 없습니다. (먼저 compute-metrics를 실행하세요)")
+        else:
+            from tabulate import tabulate
+            print(f"=== Screener Preset: {args.preset} (상위 {len(rows)}개) ===")
+            print(tabulate(rows, headers="keys", tablefmt="github"))
 
 
 if __name__ == "__main__":
