@@ -15,7 +15,7 @@ from src.collector.dart_client import (
 from src.collector.krx_prices import backfill_prices, sync_prices, sync_stock_list
 from src.collector.macro import sync_macro_indicators
 from src.collector.sec_client import fetch_sec_raw, parse_sec_raw
-from src.collector.us_prices import backfill_us_prices, sync_us_stock_list
+from src.collector.us_prices import backfill_us_prices, sync_us_prices, sync_us_stock_list
 from src.config import DB_PATH, RAW_DART_DB_PATH, RAW_SEC_DB_PATH
 from src.db.connection import db_session, vacuum_db
 from src.db.raw_dart import init_raw_dart_db, raw_dart_session
@@ -193,6 +193,11 @@ def main() -> None:
     p_us_prices.add_argument("--no-resume", action="store_true", help="Force re-fetch completed tickers")
     p_us_prices.add_argument("--delay", type=float, default=None, help="Delay seconds between requests")
 
+    p_us_sync = sub.add_parser("sync-us-prices", help="Incremental daily US adjusted price sync")
+    p_us_sync.add_argument("--tickers", nargs="+", help="Optional list of US tickers")
+    p_us_sync.add_argument("--days", type=int, default=None, help="Backfill lookback days")
+    p_us_sync.add_argument("--full", action="store_true", help="Force full backfill")
+
     p_sec_raw = sub.add_parser("fetch-sec-raw", help="Stage 1: Fetch SEC EDGAR companyfacts into raw_sec.db")
     p_sec_raw.add_argument("--tickers", nargs="+", help="Optional list of US tickers")
     p_sec_raw.add_argument("--no-resume", action="store_true", help="Re-fetch already saved CIKs")
@@ -298,6 +303,10 @@ def main() -> None:
             delay=args.delay,
         )
         print(f"미국 주가 백필 결과: {res}")
+    elif args.command == "sync-us-prices":
+        init_db()
+        res = sync_us_prices(tickers=args.tickers, days=args.days, full_backfill=args.full)
+        print(f"미국 일일 시세 동기화 완료: {res}")
     elif args.command == "fetch-sec-raw":
         init_db()
         init_raw_sec_db()

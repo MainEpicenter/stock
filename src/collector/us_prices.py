@@ -243,6 +243,118 @@ def _fetch_us_adjusted_ohlcv(
     return []
 
 
+def _int_to_date(val: int) -> date:
+    return date(val // 10000, (val // 100) % 100, val % 100)
+
+
+def sync_us_prices(
+    tickers: list[str] | None = None,
+    days: int | None = None,
+    full_backfill: bool = False,
+) -> dict[str, int]:
+    """Incremental daily adjusted price sync for US stocks (with automatic split re-sync)."""
+    backfill_days = days or PRICE_BACKFILL_DAYS
+    default_start = (date.today() - timedelta(days=backfill_days)).strftime("%Y-%m-%d")
+
+    with db_session() as conn:
+        if tickers:
+            norm = [t.strip().upper().replace(".", "-") for t in tickers]
+            placeholders = ",".join("?" for _ in norm)
+            targets = [
+                (int(r["stock_id"]), r["stock_code"])
+                for r in conn.execute(
+                    f"SELECT stock_id, stock_code FROM stocks "
+                    f"WHERE country = 'US' AND stock_code IN ({placeholders})",
+                    norm,
+                ).fetchall()
+            ]
+        else:
+            targets = [
+                (int(r["stock_id"]), r["stock_code"])
+                for r in conn.execute(
+                    "SELECT stock_id, stock_code FROM stocks "
+                    "WHERE country = 'US' AND is_active = 1 ORDER BY stock_code"
+                ).fetchall()
+            ]
+
+        latest_map: dict[int, tuple[int, int]] = {}
+        for r in conn.execute(
+            """
+            SELECT dp.stock_id, dp.trade_date, dp.close
+            FROM daily_prices dp
+            INNER JOIN (
+                SELECT dp2.stock_id, MAX(dp2.trade_date) AS max_date
+                FROM daily_prices dp2
+                JOIN stocks s ON s.stock_id = dp2.stock_id
+                WHERE s.country = 'US'
+                GROUP BY dp2.stock_id
+            ) latest
+            ON dp.stock_id = latest.stock_id AND dp.trade_date = latest.max_date
+            """
+        ).fetchall():
+            latest_map[int(r["stock_id"])] = (int(r["trade_date"]), int(r["close"]))
+
+    total_rows = 0
+    resynced_splits = 0
+    failed = 0
+
+    for idx, (stock_id, ticker) in enumerate(targets, start=1):
+        try:
+            existing = latest_map.get(stock_id)
+            if full_backfill or not existing:
+                start_str = default_start
+            else:
+                last_dt = _int_to_date(existing[0])
+                start_str = (last_dt - timedelta(days=5)).strftime("%Y-%m-%d")
+
+            rows = _fetch_us_adjusted_ohlcv(stock_id, ticker, start_str)
+            if not rows:
+                time.sleep(REQUEST_DELAY_SEC)
+                continue
+
+            if not full_backfill and existing:
+                last_date_int, last_close = existing
+                overlap = next((r for r in rows if r[1] == last_date_int), None)
+                if overlap and last_close > 0:
+                    if abs(overlap[5] - last_close) / last_close > 0.01:
+                        rows = _fetch_us_adjusted_ohlcv(stock_id, ticker, default_start)
+                        resynced_splits += 1
+
+            with db_session() as conn:
+                conn.executemany(
+                    """
+                    INSERT INTO daily_prices (
+                        stock_id, trade_date, open, high, low, close, volume
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(stock_id, trade_date) DO UPDATE SET
+                        open = excluded.open,
+                        high = excluded.high,
+                        low = excluded.low,
+                        close = excluded.close,
+                        volume = excluded.volume
+                    """,
+                    rows,
+                )
+            total_rows += len(rows)
+            if idx % 100 == 0 or idx == len(targets):
+                print(
+                    f"[US SYNC {idx}/{len(targets)}] 누적 {total_rows:,}건 (분할재동기화: {resynced_splits})",
+                    flush=True,
+                )
+        except Exception as exc:
+            failed += 1
+            print(f"[WARN] US {ticker} 시세 수집 실패: {exc}", file=sys.stderr, flush=True)
+
+        time.sleep(REQUEST_DELAY_SEC)
+
+    return {
+        "stocks_processed": len(targets),
+        "rows_upserted": total_rows,
+        "resynced_splits": resynced_splits,
+        "failed": failed,
+    }
+
+
 def backfill_us_prices(
     years: int = 10,
     tickers: list[str] | None = None,

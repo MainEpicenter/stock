@@ -556,7 +556,10 @@ def _upsert_financial_records(conn, records: list[tuple]) -> None:
     )
 
 
-def parse_dart_raw() -> dict[str, int]:
+def parse_dart_raw(
+    include_financials: bool = True,
+    include_disclosures: bool = True,
+) -> dict[str, int]:
     """
     Stage 2 (Parse): Read compressed JSON payloads from raw_dart.db (0 API calls!)
     and populate financials & disclosures tables in stock.db.
@@ -574,24 +577,28 @@ def parse_dart_raw() -> dict[str, int]:
     fin_upserted = 0
     disc_upserted = 0
 
+    fin_rows = []
+    disc_rows = []
     with raw_dart_session() as rconn:
-        fin_rows = rconn.execute(
-            """
-            SELECT bsns_year, reprt_code, payload_zlib
-            FROM raw_dart_responses
-            WHERE endpoint = 'fnlttMultiAcnt'
-            ORDER BY bsns_year, reprt_code, partition_key
-            """
-        ).fetchall()
+        if include_financials:
+            fin_rows = rconn.execute(
+                """
+                SELECT bsns_year, reprt_code, payload_zlib
+                FROM raw_dart_responses
+                WHERE endpoint = 'fnlttMultiAcnt'
+                ORDER BY bsns_year, reprt_code, partition_key
+                """
+            ).fetchall()
 
-        disc_rows = rconn.execute(
-            """
-            SELECT payload_zlib
-            FROM raw_dart_responses
-            WHERE endpoint = 'list'
-            ORDER BY partition_key
-            """
-        ).fetchall()
+        if include_disclosures:
+            disc_rows = rconn.execute(
+                """
+                SELECT payload_zlib
+                FROM raw_dart_responses
+                WHERE endpoint = 'list'
+                ORDER BY partition_key
+                """
+            ).fetchall()
 
     # Group financials by (bsns_year, reprt_code) so batches parse cleanly
     grouped_items: dict[tuple[int, str], list[dict]] = {}
@@ -678,14 +685,14 @@ def sync_financials(
     stock_codes: list[str] | None = None,
     api_key: str | None = None,
 ) -> int:
-    """Convenience wrapper: fetch raw for 1 report + parse into stock.db."""
+    """Convenience wrapper: fetch raw for 1 report + parse financials into stock.db."""
     fetch_dart_financials_raw(
         [(bsns_year, reprt_code)],
         stock_codes=stock_codes,
         resume=False,
         api_key=api_key,
     )
-    res = parse_dart_raw()
+    res = parse_dart_raw(include_financials=True, include_disclosures=False)
     return res["financials_upserted"]
 
 
@@ -694,10 +701,10 @@ def sync_disclosures(
     end_de: str,
     api_key: str | None = None,
 ) -> int:
-    """Convenience wrapper: fetch recent disclosures raw + parse into stock.db."""
+    """Convenience wrapper: fetch recent disclosures raw + parse disclosures only into stock.db."""
     d1 = datetime.strptime(bgn_de, "%Y%m%d").date()
     d2 = datetime.strptime(end_de, "%Y%m%d").date()
     days = max(1, (d2 - d1).days)
     fetch_dart_disclosures_raw(days=days, resume=False, api_key=api_key)
-    res = parse_dart_raw()
+    res = parse_dart_raw(include_financials=False, include_disclosures=True)
     return res["disclosures_upserted"]

@@ -43,11 +43,22 @@
     stocks: { KR: [], US: [] },
     watchlist: loadWatchlist(),
     detailCache: new Map(),
+    detailChart: null,
+    macroCharts: {},
     currentModalCode: null,
     currentDetailPrices: [],
   };
 
   const $ = (id) => document.getElementById(id);
+
+  function esc(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
 
   function updateWatchCount() {
     const cnt = Object.keys(state.watchlist).length;
@@ -147,16 +158,16 @@
       if (v >= 20) return ["경계", "badge-risk"];
       return ["안정", "badge-normal"];
     }
-    function hyTag(v) {
-      if (v == null) return ["-", "badge-normal"];
-      if (v >= 5.0) return ["신용경색", "badge-risk"];
-      if (v >= 4.0) return ["주의", "badge-earnings"];
+    function hyTag(card) {
+      if (!card || card.chg_1m == null) return ["-", "badge-normal"];
+      if (card.chg_1m >= 5.0) return ["신용경계", "badge-risk"];
+      if (card.chg_1m >= 2.5) return ["주의", "badge-earnings"];
       return ["양호", "badge-normal"];
     }
 
     const [fgLabel, fgCls] = fgTag(fg?.value);
     const [vixLabel, vixCls] = vixTag(vix?.value);
-    const [hyLabel, hyCls] = hyTag(hy?.value);
+    const [hyLabel, hyCls] = hyTag(hy);
 
     const defs = [
       { title: "CNN 공포·탐욕", val: fg ? `${fmtNum(fg.value, 0)} / 100` : "-", sub: fg ? `1M ${deltaBadge(fg.chg_1m)}` : "-", badge: fgLabel, cls: fgCls },
@@ -164,8 +175,8 @@
       { title: "원/달러 환율", val: fx ? fmtNum(fx.value, 1) + "원" : "-", sub: fx ? `1M ${deltaBadge(fx.chg_1m)}` : "-", badge: fx?.value >= 1400 ? "고환율" : "보통", cls: fx?.value >= 1400 ? "badge-risk" : "badge-normal" },
       { title: "미국 10Y 금리", val: us10 ? fmtNum(us10.value, 2) + "%" : "-", sub: us10 ? `1M ${deltaBadge(us10.chg_1m, "%p")}` : "-", badge: us10?.value >= 4.5 ? "고금리" : "중립", cls: us10?.value >= 4.5 ? "badge-risk" : "badge-normal" },
       { title: "미국 10Y-2Y", val: sp102 ? fmtNum(sp102.value, 2) + "%p" : "-", sub: sp102 ? `1M ${deltaBadge(sp102.chg_1m)}` : "-", badge: sp102?.value < 0 ? "역전" : "정상", cls: sp102?.value < 0 ? "badge-risk" : "badge-positive" },
-      { title: "한·미 기준금리차", val: krus ? fmtNum(krus.value, 2) + "%p" : "-", sub: cards.KR_BASE_RATE ? `한 ${fmtNum(cards.KR_BASE_RATE.value, 2)}%` : "-", badge: krus?.value < 0 ? "역전" : "정상", cls: krus?.value < 0 ? "badge-earnings" : "badge-positive" },
-      { title: "하이일드 OAS", val: hy ? fmtNum(hy.value, 2) + "%" : "-", sub: hy ? `1M ${deltaBadge(hy.chg_1m)}` : "-", badge: hyLabel, cls: hyCls },
+      { title: "한·미 10Y 금리차", val: krus ? fmtNum(krus.value, 2) + "%p" : "-", sub: cards.KR_10Y ? `한10Y ${fmtNum(cards.KR_10Y.value, 2)}%` : "-", badge: krus?.value < 0 ? "역전" : "정상", cls: krus?.value < 0 ? "badge-earnings" : "badge-positive" },
+      { title: "신용스트레스", val: hy ? fmtNum(hy.value, 1) : "-", sub: hy ? `1M ${deltaBadge(hy.chg_1m)}` : "-", badge: hyLabel, cls: hyCls },
       { title: "반도체 (SOX)", val: sox ? fmtNum(sox.value, 0) : "-", sub: sox ? `1D ${deltaBadge(sox.chg_1d)}` : "-", badge: "선행", cls: "badge-earnings" },
     ];
 
@@ -349,17 +360,17 @@
           const starred = Boolean(state.watchlist[x.c]);
           const memo = state.watchlist[x.c]?.memo || "";
           return `
-          <tr class="stock-row" data-code="${x.c}">
+          <tr class="stock-row" data-code="${esc(x.c)}">
             <td class="py-2.5 text-center">
-              <button class="star-toggle text-sm ${starred ? "text-amber-400" : "text-slate-600 hover:text-amber-300"}" data-star="${x.c}">${starred ? "★" : "☆"}</button>
+              <button class="star-toggle text-sm ${starred ? "text-amber-400" : "text-slate-600 hover:text-amber-300"}" data-star="${esc(x.c)}">${starred ? "★" : "☆"}</button>
             </td>
             <td class="py-2.5 pr-3">
               <div class="flex items-center gap-1.5">
-                <span class="font-semibold text-white">${x.n}</span>
+                <span class="font-semibold text-white">${esc(x.n)}</span>
                 ${x.rk30 > 0 ? '<span class="badge-risk rounded px-1 text-[10px]">위험</span>' : ""}
                 ${x.ps30 > 0 ? '<span class="badge-positive rounded px-1 text-[10px]">호재</span>' : ""}
               </div>
-              <div class="text-[11px] text-slate-400">${x.c} · ${x.mk}${x.sec ? " · " + x.sec : ""}${memo ? ` · <span class="text-amber-300">${memo}</span>` : ""}</div>
+              <div class="text-[11px] text-slate-400">${esc(x.c)} · ${esc(x.mk)}${x.sec ? " · " + esc(x.sec) : ""}${memo ? ` · <span class="text-amber-300">${esc(memo)}</span>` : ""}</div>
             </td>
             <td class="px-2 py-2.5 text-right font-medium text-slate-100">${fmtPrice(x.p, x.cur)}</td>
             <td class="px-2 py-2.5 text-right">${pctHtml(x.r1d)}</td>
@@ -425,8 +436,8 @@
       ? sectors
           .map(
             (s) => `
-          <tr class="stock-row" data-sector="${s.sector}">
-            <td class="py-2.5 pr-3 font-semibold text-white">${s.sector}</td>
+          <tr class="stock-row" data-sector="${esc(s.sector)}">
+            <td class="py-2.5 pr-3 font-semibold text-white">${esc(s.sector)}</td>
             <td class="px-2 py-2.5 text-right text-slate-300">${s.count}</td>
             <td class="px-2 py-2.5 text-right">${pctHtml(s.avg_1d)}</td>
             <td class="px-2 py-2.5 text-right">${pctHtml(s.avg_1w)}</td>
@@ -466,6 +477,10 @@
   function renderMultiLineChart(containerId, seriesConfigs, rangeDays) {
     const container = $(containerId);
     if (!container) return;
+    if (state.macroCharts[containerId]) {
+      try { state.macroCharts[containerId].remove(); } catch {}
+      delete state.macroCharts[containerId];
+    }
     container.innerHTML = "";
     const allSeries = state.macro?.series || {};
 
@@ -479,6 +494,7 @@
       rightPriceScale: { borderColor: "#334155", visible: true },
       leftPriceScale: { borderColor: "#334155", visible: hasDualAxis },
     });
+    state.macroCharts[containerId] = chart;
 
     const cutoffMs = Date.now() - rangeDays * 86400 * 1000;
     let plotted = 0;
@@ -620,6 +636,10 @@
 
   function drawChart(prices, daysRange) {
     const container = $("chartContainer");
+    if (state.detailChart) {
+      try { state.detailChart.remove(); } catch {}
+      state.detailChart = null;
+    }
     container.innerHTML = "";
     if (!prices || !prices.length) {
       container.innerHTML = '<div class="flex h-full items-center justify-center text-xs text-slate-500">주가 데이터가 없습니다.</div>';
@@ -638,6 +658,7 @@
       timeScale: { borderColor: "#334155" },
       rightPriceScale: { borderColor: "#334155" },
     });
+    state.detailChart = chart;
 
     const candleSeries = chart.addCandlestickSeries({
       upColor: "#f87171",
@@ -755,13 +776,13 @@
                   ? "badge-earnings"
                   : "badge-normal";
               return `
-                <a href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${d.no}" target="_blank" rel="noopener"
+                <a href="https://dart.fss.or.kr/dsaf001/main.do?rcpNo=${encodeURIComponent(d.no)}" target="_blank" rel="noopener"
                    class="flex items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-950/60 px-3 py-2 text-xs hover:border-slate-600">
                   <div class="flex items-center gap-2 truncate">
-                    <span class="${badgeCls} shrink-0 rounded px-1.5 py-0.5 text-[10px]">${d.rsn || d.tag}</span>
-                    <span class="truncate text-slate-200">${d.nm}</span>
+                    <span class="${badgeCls} shrink-0 rounded px-1.5 py-0.5 text-[10px]">${esc(d.rsn || d.tag)}</span>
+                    <span class="truncate text-slate-200">${esc(d.nm)}</span>
                   </div>
-                  <span class="shrink-0 text-[11px] text-slate-500">${d.dt}</span>
+                  <span class="shrink-0 text-[11px] text-slate-500">${esc(d.dt)}</span>
                 </a>`;
             })
             .join("")

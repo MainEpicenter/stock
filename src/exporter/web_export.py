@@ -146,6 +146,37 @@ def _export_macro_json(conn, target_dir: Path, generated_at: str) -> None:
     )
 
 
+def _compute_true_adr_20d(conn, country: str) -> float | None:
+    """
+    Compute classic 20-trading-day ADR:
+    (sum of daily advancing stocks over last 20 trading days / sum of declining stocks) * 100.
+    """
+    rows = conn.execute(
+        """
+        WITH ranked AS (
+            SELECT dp.stock_id, dp.trade_date, dp.close,
+                   LAG(dp.close) OVER (PARTITION BY dp.stock_id ORDER BY dp.trade_date) AS prev_close,
+                   ROW_NUMBER() OVER (PARTITION BY dp.stock_id ORDER BY dp.trade_date DESC) AS rn
+            FROM daily_prices dp
+            JOIN stocks s ON s.stock_id = dp.stock_id
+            WHERE s.country = ? AND s.is_active = 1
+              AND dp.trade_date >= (
+                  SELECT MAX(as_of_date) - 10000 FROM daily_metrics
+              )
+        )
+        SELECT
+            SUM(CASE WHEN prev_close IS NOT NULL AND close > prev_close THEN 1 ELSE 0 END) AS adv,
+            SUM(CASE WHEN prev_close IS NOT NULL AND close < prev_close THEN 1 ELSE 0 END) AS dec
+        FROM ranked
+        WHERE rn <= 20
+        """,
+        (country,),
+    ).fetchone()
+    if not rows or not rows["dec"]:
+        return None
+    return round((rows["adv"] / rows["dec"]) * 100.0, 1)
+
+
 def _write_json(path: Path, payload: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
@@ -267,9 +298,7 @@ def export_web_data(
             items = by_country.get(country_key, [])
             adv = sum(1 for x in items if (x["r1d"] or 0) > 0)
             dec = sum(1 for x in items if (x["r1d"] or 0) < 0)
-            adv_1m = sum(1 for x in items if (x["r1m"] or 0) > 0)
-            dec_1m = sum(1 for x in items if (x["r1m"] or 0) < 0)
-            adr_20d = round((adv_1m / dec_1m) * 100.0, 1) if dec_1m > 0 else None
+            adr_20d = _compute_true_adr_20d(conn, country_key)
 
             d60_vals = [x["d60"] for x in items if x["d60"] is not None]
             above_ma60_pct = (

@@ -12,7 +12,7 @@ from src.db.connection import db_session
 
 # All free, zero-API-key daily series via FinanceDataReader
 MARKET_SERIES: dict[str, list[str]] = {
-    "US_10Y": ["US10YT=RR", "^TNX"],     # US 10-Year Treasury Yield (%)
+    "US_10Y": ["^TNX", "US10YT=RR"],     # US 10-Year Treasury Yield (%, 10y full history)
     "US_2Y": ["US2YT=RR", "^FVX"],       # US 2-Year Treasury Yield (%)
     "US_FED_RATE": ["^IRX"],             # US 13-Week T-Bill (tracks Fed Funds Rate)
     "KR_10Y": ["KR10YT=RR"],             # Korea 10-Year Govt Bond Yield (%)
