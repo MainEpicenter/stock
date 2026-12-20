@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stock & DART/SEC 10Y Analyzer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="min-h-screen antialiased">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/90 backdrop-blur">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <div class="flex items-center gap-3">
+        <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 font-bold text-white shadow">
+          S
+        </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-white">KR/US 10년 주식·재무 스크리너</h1>
+          <p id="metaUpdated" class="text-xs text-slate-400">데이터 불러오는 중...</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex rounded-lg border border-slate-700 bg-slate-900 p-0.5">
+          <button id="btnKR" class="country-btn active rounded-md border border-transparent px-3 py-1.5 text-xs font-semibold">
+            🇰🇷 한국 (KRX)
+          </button>
+          <button id="btnUS" class="country-btn rounded-md border border-transparent px-3 py-1.5 text-xs font-semibold text-slate-300">
+            🇺🇸 미국 (US)
+          </button>
+        </div>
+
+        <input
+          id="searchInput"
+          type="text"
+          placeholder="종목명 / 코드 / 섹터 검색..."
+          class="w-56 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none"
+        />
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl space-y-5 px-4 py-5">
+    <!-- Market Overview Cards -->
+    <section class="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div class="glass-card p-4">
+        <div class="text-xs text-slate-400">기준일 / 분석 종목</div>
+        <div id="statAsOf" class="mt-1 text-lg font-bold text-white">-</div>
+        <div id="statCount" class="mt-0.5 text-xs text-slate-400">-</div>
+      </div>
+      <div class="glass-card p-4">
+        <div class="text-xs text-slate-400">시장 폭 (상승 / 하락)</div>
+        <div id="statBreadth" class="mt-1 text-lg font-bold text-white">-</div>
+        <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+          <div id="breadthBar" class="h-full bg-red-400" style="width: 50%"></div>
+        </div>
+      </div>
+      <div class="glass-card p-4">
+        <div class="text-xs text-slate-400">평균 1일 / 1개월 등락률</div>
+        <div id="statAvgRet" class="mt-1 text-lg font-bold text-white">-</div>
+        <div class="mt-0.5 text-xs text-slate-400">전 종목 동일가중 평균</div>
+      </div>
+      <div class="glass-card p-4">
+        <div class="text-xs text-slate-400">1개월 강세 섹터 TOP 3</div>
+        <div id="statTopSectors" class="mt-1 space-y-0.5 text-xs text-slate-200">-</div>
+      </div>
+    </section>
+
+    <!-- Screener Preset Tabs + Custom Filters -->
+    <section class="glass-card p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div class="flex flex-wrap gap-2">
+          <button data-preset="growth" class="tab-btn active rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold">
+            🚀 성장주 (Growth)
+          </button>
+          <button data-preset="fallen_quality" class="tab-btn rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-300">
+            📉 우량 급락주 (Fallen Quality)
+          </button>
+          <button data-preset="undervalued_band" class="tab-btn rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-300">
+            💎 10년 저평가 밴드
+          </button>
+          <button data-preset="all" class="tab-btn rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-300">
+            🔍 전체 / 커스텀 필터
+          </button>
+        </div>
+        <div id="resultCount" class="text-xs font-medium text-slate-400">0개 종목</div>
+      </div>
+
+      <!-- Preset Description -->
+      <p id="presetDesc" class="mt-2.5 text-xs text-slate-400"></p>
+
+      <!-- Custom Filter Controls (always visible for fine-tuning in 'all' mode, toggleable) -->
+      <div id="customFilters" class="mt-3 hidden grid-cols-2 gap-2.5 rounded-lg border border-slate-800 bg-slate-950/60 p-3 md:grid-cols-6">
+        <label class="text-xs text-slate-400">
+          최소 ROE (%)
+          <input id="fMinRoe" type="number" step="1" placeholder="예: 10" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white" />
+        </label>
+        <label class="text-xs text-slate-400">
+          최대 52주 MDD (%)
+          <input id="fMaxMdd" type="number" step="5" placeholder="예: -20" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white" />
+        </label>
+        <label class="text-xs text-slate-400">
+          최대 10Y PBR 밴드 (%)
+          <input id="fMaxPbrPct" type="number" step="5" placeholder="예: 30" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white" />
+        </label>
+        <label class="text-xs text-slate-400">
+          최대 PER (배)
+          <input id="fMaxPer" type="number" step="1" placeholder="예: 20" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white" />
+        </label>
+        <label class="flex items-center gap-2 pt-4 text-xs text-slate-300">
+          <input id="fExclFin" type="checkbox" checked class="rounded border-slate-600 bg-slate-800" />
+          금융·스팩 제외
+        </label>
+        <label class="flex items-center gap-2 pt-4 text-xs text-slate-300">
+          <input id="fExclRisk" type="checkbox" checked class="rounded border-slate-600 bg-slate-800" />
+          위험공시·자본잠식 제외
+        </label>
+      </div>
+
+      <!-- Screener Table -->
+      <div class="mt-3 overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="border-b border-slate-800 text-[11px] uppercase text-slate-400">
+            <tr>
+              <th class="py-2.5 pr-3">종목</th>
+              <th class="sortable py-2.5 px-2 text-right" data-sort="p">현재가</th>
+              <th class="sortable py-2.5 px-2 text-right" data-sort="r1d">1일%</th>
+              <th class="sortable py-2.5 px-2 text-right" data-sort="r1m">1개월%</th>
+              <th class="sortable py-2.5 px-2 text-right" data-sort="mdd">52주 MDD</th>
+              <th class="sortable py-2.5 px-2 text-right" data-sort="rsi">RSI</th>
+              <th class="sortable py-2.5 px-2 text-right" data-sort="roe">ROE%</th>
+              <th class="sortable py-2.5 px-2 text-right" data-sort="roe5">5Y ROE</th>
+              <th class="sortable py-2.5 px-2 text-right" data-sort="rc3">매출3Y</th>
+              <th class="sortable py-2.5 px-2 text-right" data-sort="oc3">영익3Y</th>
+              <th class="sortable py-2.5 px-2 text-right" data-sort="per">PER</th>
+              <th class="sortable py-2.5 px-2 text-right" data-sort="pbr">PBR</th>
+              <th class="sortable py-2.5 px-2 text-right" data-sort="pbrp">10Y밴드</th>
+              <th class="sortable py-2.5 pl-2 text-right" data-sort="dr">부채%</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+      <div id="paginationBar" class="mt-3 flex items-center justify-between text-xs text-slate-400"></div>
+    </section>
+  </main>
+
+  <footer class="mx-auto max-w-7xl border-t border-slate-800/80 px-4 py-6 text-center text-xs text-slate-500">
+    KRX · 금감원 OpenDART · 미국 SEC EDGAR 공식 데이터 기준이며 투자 조언이 아닙니다.
+  </footer>
+
+  <!-- Stock Detail Modal -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 backdrop-blur-sm">
+    <div class="glass-card flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden border-slate-700 bg-slate-900">
+      <div class="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 id="mTitle" class="text-lg font-bold text-white">-</h2>
+            <span id="mBadge" class="rounded bg-slate-800 px-2 py-0.5 text-xs text-slate-300">-</span>
+          </div>
+          <p id="mSub" class="text-xs text-slate-400">-</p>
+        </div>
+        <button id="mClose" class="rounded-lg border border-slate-700 px-3 py-1 text-xs text-slate-300 hover:bg-slate-800">
+          닫기 (ESC)
+        </button>
+      </div>
+
+      <div class="flex-1 space-y-5 overflow-y-auto p-5">
+        <!-- Chart Controls + Container -->
+        <div>
+          <div class="mb-2 flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-300">수정주가 차트 (최근 1년 일봉 + 이전 9년 주봉)</span>
+            <div class="inline-flex gap-1">
+              <button data-range="90" class="range-btn rounded border border-slate-700 px-2 py-0.5 text-[11px] text-slate-300 hover:bg-slate-800">3개월</button>
+              <button data-range="365" class="range-btn rounded border border-slate-700 px-2 py-0.5 text-[11px] text-slate-300 hover:bg-slate-800">1년</button>
+              <button data-range="1095" class="range-btn rounded border border-slate-700 px-2 py-0.5 text-[11px] text-slate-300 hover:bg-slate-800">3년</button>
+              <button data-range="3650" class="range-btn active rounded border border-blue-500 bg-blue-600 px-2 py-0.5 text-[11px] text-white">10년 전체</button>
+            </div>
+          </div>
+          <div id="chartContainer" class="h-72 w-full rounded-lg border border-slate-800 bg-slate-950"></div>
+        </div>
+
+        <!-- KPI Grid -->
+        <div id="mKpis" class="grid grid-cols-2 gap-2.5 sm:grid-cols-4 md:grid-cols-6"></div>
+
+        <!-- 10-Year Financials Table -->
+        <div>
+          <h3 class="mb-2 text-xs font-semibold text-slate-300">10년 연간 재무제표 추이 (연결 우선)</h3>
+          <div class="overflow-x-auto rounded-lg border border-slate-800">
+            <table class="w-full text-right text-xs">
+              <thead class="bg-slate-950 text-[11px] text-slate-400">
+                <tr>
+                  <th class="px-3 py-2 text-left">연도</th>
+                  <th class="px-2 py-2">매출</th>
+                  <th class="px-2 py-2">영업이익</th>
+                  <th class="px-2 py-2">순이익</th>
+                  <th class="px-2 py-2">영업현금흐름</th>
+                  <th class="px-2 py-2">ROE%</th>
+                  <th class="px-2 py-2">영익률%</th>
+                  <th class="px-2 py-2">부채%</th>
+                  <th class="px-2 py-2">유동%</th>
+                  <th class="px-2 py-2">매출YoY</th>
+                  <th class="px-3 py-2">영익YoY</th>
+                </tr>
+              </thead>
+              <tbody id="mFinBody" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Disclosures (KR DART) -->
+        <div id="mDiscSection">
+          <h3 class="mb-2 text-xs font-semibold text-slate-300">최근 DART 주요 공시 (클릭 시 원문 이동)</h3>
+          <div id="mDiscList" class="space-y-1.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

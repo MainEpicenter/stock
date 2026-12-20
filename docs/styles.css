@@ -1,0 +1,83 @@
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: #0b0f19;
+  color: #e2e8f0;
+  font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, sans-serif;
+}
+
+.glass-card {
+  background: rgba(17, 24, 39, 0.85);
+  border: 1px solid rgba(51, 65, 85, 0.65);
+  border-radius: 0.75rem;
+}
+
+.tab-btn {
+  transition: all 0.15s ease;
+}
+
+.tab-btn.active {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #3b82f6;
+}
+
+.country-btn.active {
+  background: #1e293b;
+  color: #ffffff;
+  border-color: #60a5fa;
+}
+
+.num-pos { color: #f87171; } /* 한국 시장 관례: 상승=빨강 */
+.num-neg { color: #60a5fa; } /* 하락=파랑 */
+
+.badge-risk {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+}
+.badge-positive {
+  background: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+.badge-earnings {
+  background: rgba(59, 130, 246, 0.18);
+  color: #93c5fd;
+  border: 1px solid rgba(59, 130, 246, 0.4);
+}
+.badge-normal {
+  background: rgba(100, 116, 139, 0.2);
+  color: #cbd5e1;
+  border: 1px solid rgba(100, 116, 139, 0.35);
+}
+
+table th.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+table th.sortable:hover {
+  color: #93c5fd;
+}
+
+tbody tr.stock-row {
+  cursor: pointer;
+  transition: background-color 0.1s ease;
+}
+tbody tr.stock-row:hover {
+  background-color: rgba(30, 41, 59, 0.75);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0f172a;
+}
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 4px;
+}

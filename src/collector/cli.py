@@ -20,6 +20,7 @@ from src.db.connection import db_session, vacuum_db
 from src.db.raw_dart import init_raw_dart_db, raw_dart_session
 from src.db.raw_sec import init_raw_sec_db, raw_sec_session
 from src.db.schema import init_db
+from src.exporter.web_export import export_web_data
 
 
 def _fmt_date_int(val: int | None) -> str:
@@ -199,6 +200,9 @@ def main() -> None:
     p_sec_parse = sub.add_parser("parse-sec-raw", help="Stage 2: Parse raw_sec.db into stock.db (0 API calls!)")
     p_sec_parse.add_argument("--min-year", type=int, default=2016, help="Earliest fiscal year (default: 2016)")
 
+    p_export = sub.add_parser("export-web-data", help="Export static JSON files into docs/data/ for GitHub Pages")
+    p_export.add_argument("--no-details", action="store_true", help="Skip per-stock detail JSON files")
+
     args = parser.parse_args()
 
     if args.command == "init-db":
@@ -299,6 +303,10 @@ def main() -> None:
         init_db()
         res = parse_sec_raw(min_year=args.min_year)
         print(f"SEC 원본 파싱 완료 (API 호출 0건): {res}")
+    elif args.command == "export-web-data":
+        init_db()
+        res = export_web_data(include_details=not args.no_details)
+        print(f"정적 웹 데이터 내보내기 완료 (docs/data/): {res}")
 
 
 if __name__ == "__main__":
