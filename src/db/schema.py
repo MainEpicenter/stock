@@ -1,0 +1,125 @@
+from pathlib import Path
+from src.db.connection import db_session
+
+SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS stocks (
+    stock_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    stock_code TEXT NOT NULL UNIQUE,
+    corp_code TEXT,
+    name TEXT NOT NULL,
+    market TEXT NOT NULL,
+    sector TEXT,
+    industry TEXT,
+    market_cap INTEGER,
+    shares_outstanding INTEGER,
+    is_financial INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_stocks_corp_code ON stocks(corp_code);
+CREATE INDEX IF NOT EXISTS idx_stocks_market ON stocks(market);
+
+CREATE TABLE IF NOT EXISTS daily_prices (
+    stock_id INTEGER NOT NULL,
+    trade_date INTEGER NOT NULL,
+    open INTEGER,
+    high INTEGER,
+    low INTEGER,
+    close INTEGER NOT NULL,
+    volume INTEGER,
+    PRIMARY KEY (stock_id, trade_date),
+    FOREIGN KEY (stock_id) REFERENCES stocks(stock_id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS financials (
+    stock_code TEXT NOT NULL,
+    bsns_year INTEGER NOT NULL,
+    reprt_code TEXT NOT NULL,
+    fs_div TEXT NOT NULL,
+    revenue INTEGER,
+    operating_profit INTEGER,
+    net_income INTEGER,
+    total_assets INTEGER,
+    total_liabilities INTEGER,
+    total_equity INTEGER,
+    roe REAL,
+    operating_margin REAL,
+    debt_ratio REAL,
+    revenue_yoy REAL,
+    op_yoy REAL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (stock_code, bsns_year, reprt_code, fs_div),
+    FOREIGN KEY (stock_code) REFERENCES stocks(stock_code) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_financials_year ON financials(bsns_year, reprt_code);
+
+CREATE TABLE IF NOT EXISTS disclosures (
+    rcept_no TEXT PRIMARY KEY,
+    corp_code TEXT NOT NULL,
+    stock_code TEXT,
+    corp_name TEXT,
+    report_nm TEXT NOT NULL,
+    rcept_dt TEXT NOT NULL,
+    flr_nm TEXT,
+    tag TEXT NOT NULL DEFAULT 'normal',
+    tag_reason TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_disclosures_stock_date ON disclosures(stock_code, rcept_dt);
+CREATE INDEX IF NOT EXISTS idx_disclosures_tag_date ON disclosures(tag, rcept_dt);
+
+CREATE TABLE IF NOT EXISTS daily_metrics (
+    stock_code TEXT PRIMARY KEY,
+    as_of_date INTEGER NOT NULL,
+    close INTEGER,
+    market_cap INTEGER,
+    ret_1d REAL,
+    ret_1w REAL,
+    ret_1m REAL,
+    ret_3m REAL,
+    mdd_52w REAL,
+    ma20 REAL,
+    ma60 REAL,
+    ma120 REAL,
+    disp_20 REAL,
+    disp_60 REAL,
+    vol_ratio_20d REAL,
+    latest_roe REAL,
+    latest_op_margin REAL,
+    latest_debt_ratio REAL,
+    latest_rev_yoy REAL,
+    latest_op_yoy REAL,
+    per REAL,
+    pbr REAL,
+    risk_disclosure_30d INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (stock_code) REFERENCES stocks(stock_code) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS sync_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    job_name TEXT NOT NULL,
+    started_at TEXT NOT NULL,
+    finished_at TEXT,
+    status TEXT NOT NULL,
+    records_affected INTEGER DEFAULT 0,
+    message TEXT
+);
+
+CREATE TABLE IF NOT EXISTS price_backfill_state (
+    stock_id INTEGER PRIMARY KEY,
+    target_start_date INTEGER NOT NULL,
+    min_trade_date INTEGER,
+    max_trade_date INTEGER,
+    rows_count INTEGER NOT NULL DEFAULT 0,
+    completed_at TEXT NOT NULL,
+    FOREIGN KEY (stock_id) REFERENCES stocks(stock_id) ON DELETE CASCADE
+) WITHOUT ROWID;
+"""
+
+
+def init_db(db_path: Path | None = None) -> None:
+    with db_session(db_path) as conn:
+        conn.executescript(SCHEMA_SQL)
