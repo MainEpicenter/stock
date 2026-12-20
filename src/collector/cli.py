@@ -13,6 +13,7 @@ from src.collector.dart_client import (
     sync_financials,
 )
 from src.collector.krx_prices import backfill_prices, sync_prices, sync_stock_list
+from src.collector.macro import sync_macro_indicators
 from src.collector.sec_client import fetch_sec_raw, parse_sec_raw
 from src.collector.us_prices import backfill_us_prices, sync_us_stock_list
 from src.config import DB_PATH, RAW_DART_DB_PATH, RAW_SEC_DB_PATH
@@ -203,6 +204,9 @@ def main() -> None:
     p_export = sub.add_parser("export-web-data", help="Export static JSON files into docs/data/ for GitHub Pages")
     p_export.add_argument("--no-details", action="store_true", help="Skip per-stock detail JSON files")
 
+    p_macro = sub.add_parser("sync-macro", help="Sync 10y US/KR rates, VIX, CNN Fear & Greed, FX, SOX, Copper/Gold")
+    p_macro.add_argument("--years", type=int, default=10, help="Lookback years (default: 10)")
+
     args = parser.parse_args()
 
     if args.command == "init-db":
@@ -307,6 +311,9 @@ def main() -> None:
         init_db()
         res = export_web_data(include_details=not args.no_details)
         print(f"정적 웹 데이터 내보내기 완료 (docs/data/): {res}")
+    elif args.command == "sync-macro":
+        init_db()
+        sync_macro_indicators(years=args.years)
 
 
 if __name__ == "__main__":

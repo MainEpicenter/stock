@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+from statistics import median
 from typing import Any
 
 from src.config import BASE_DIR
@@ -29,10 +30,9 @@ def _compress_prices_for_chart(rows: list[Any], divisor: float) -> list[dict[str
     recent = rows[cutoff_idx:]
 
     candles: list[dict[str, Any]] = []
-
-    # Aggregate older rows by ISO year-week
     week_bucket: dict[str, Any] | None = None
     cur_week_key: tuple[int, int] | None = None
+
     for r in older:
         d_int = int(r["trade_date"])
         dt = datetime(d_int // 10000, (d_int // 100) % 100, d_int % 100)
@@ -48,14 +48,7 @@ def _compress_prices_for_chart(rows: list[Any], divisor: float) -> list[dict[str
             if week_bucket is not None:
                 candles.append(week_bucket)
             cur_week_key = wkey
-            week_bucket = {
-                "t": _fmt_date_iso(d_int),
-                "o": o,
-                "h": h,
-                "l": l,
-                "c": c,
-                "v": v,
-            }
+            week_bucket = {"t": _fmt_date_iso(d_int), "o": o, "h": h, "l": l, "c": c, "v": v}
         else:
             assert week_bucket is not None
             week_bucket["t"] = _fmt_date_iso(d_int)
@@ -83,6 +76,75 @@ def _compress_prices_for_chart(rows: list[Any], divisor: float) -> list[dict[str
     return candles
 
 
+def _compress_macro_series(points: list[tuple[str, float]]) -> list[dict[str, Any]]:
+    """Keep last 260 points daily and downsample older points weekly so macro.json stays ~150KB."""
+    if len(points) <= 300:
+        return [{"t": d, "v": round(v, 3)} for d, v in points]
+
+    older = points[:-260]
+    recent = points[-260:]
+    out: list[dict[str, Any]] = []
+    last_wk: tuple[int, int] | None = None
+    wk_item: dict[str, Any] | None = None
+    for d, v in older:
+        try:
+            dt = datetime.strptime(d, "%Y-%m-%d")
+            wk = (dt.isocalendar()[0], dt.isocalendar()[1])
+        except ValueError:
+            continue
+        if wk != last_wk:
+            if wk_item is not None:
+                out.append(wk_item)
+            last_wk = wk
+        wk_item = {"t": d, "v": round(v, 3)}
+    if wk_item is not None:
+        out.append(wk_item)
+
+    for d, v in recent:
+        out.append({"t": d, "v": round(v, 3)})
+    return out
+
+
+def _macro_card_stats(points: list[tuple[str, float]]) -> dict[str, Any] | None:
+    if not points:
+        return None
+    lat_d, lat_v = points[-1]
+    prev_1d = points[-2][1] if len(points) >= 2 else None
+    # ~21 trading days or 1 month back
+    prev_1m = points[-22][1] if len(points) >= 22 else (points[0][1] if len(points) >= 2 else None)
+    return {
+        "date": lat_d,
+        "value": round(lat_v, 2),
+        "chg_1d": round(lat_v - prev_1d, 2) if prev_1d is not None else None,
+        "chg_1m": round(lat_v - prev_1m, 2) if prev_1m is not None else None,
+    }
+
+
+def _export_macro_json(conn, target_dir: Path, generated_at: str) -> None:
+    by_sid: dict[str, list[tuple[str, float]]] = {}
+    for r in conn.execute(
+        "SELECT series_id, obs_date, value FROM macro_series ORDER BY series_id, obs_date ASC"
+    ).fetchall():
+        by_sid.setdefault(r["series_id"], []).append((r["obs_date"], float(r["value"])))
+
+    # Compute KR - US Policy Rate spread (monthly aligned by YYYY-MM)
+    kr_rate_m = {d[:7]: v for d, v in by_sid.get("KR_BASE_RATE", [])}
+    us_rate_m = {d[:7]: v for d, v in by_sid.get("US_FED_RATE", [])}
+    spread_pts: list[tuple[str, float]] = []
+    for ym in sorted(set(kr_rate_m) & set(us_rate_m)):
+        spread_pts.append((f"{ym}-01", round(kr_rate_m[ym] - us_rate_m[ym], 2)))
+    if spread_pts:
+        by_sid["KR_US_SPREAD"] = spread_pts
+
+    cards = {sid: _macro_card_stats(pts) for sid, pts in by_sid.items()}
+    series = {sid: _compress_macro_series(pts) for sid, pts in by_sid.items()}
+
+    _write_json(
+        target_dir / "macro.json",
+        {"generated_at": generated_at, "cards": cards, "series": series},
+    )
+
+
 def _write_json(path: Path, payload: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
@@ -97,7 +159,8 @@ def export_web_data(
 ) -> dict[str, int]:
     """
     Export static JSON datasets into docs/data/ for GitHub Pages hosting.
-    - summary.json: market breadth, sector performance, update timestamp
+    - summary.json: market breadth, internals (ADR/MA60/52w H-L/median PBR), full sector table
+    - macro.json: US/KR rates, VIX, CNN Fear & Greed, USD/KRW, HY Spread, SOX, Copper/Gold
     - stocks_kr.json / stocks_us.json: full daily_metrics for instant client-side screening
     - details/{stock_code}.json: 10y chart candles + 10y financials + recent disclosures
     """
@@ -108,6 +171,8 @@ def export_web_data(
     generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
     with db_session() as conn:
+        _export_macro_json(conn, target_dir, generated_at)
+
         rows = conn.execute(
             """
             SELECT s.stock_id, s.stock_code, s.country, s.currency, s.name, s.market,
@@ -123,6 +188,7 @@ def export_web_data(
                    m.rev_cagr_3y, m.op_cagr_3y, m.rev_cagr_5y, m.op_margin_chg_3y,
                    m.consec_profit_years, m.consec_rev_growth_years,
                    m.per, m.pbr, m.psr, m.peg, m.pbr_10y_pct, m.per_10y_pct,
+                   m.rs_rating, m.bb_pct_b, m.sector_per_discount,
                    m.risk_disclosure_30d, m.risk_disclosure_90d, m.positive_disclosure_30d
             FROM daily_metrics m
             JOIN stocks s ON s.stock_code = m.stock_code
@@ -185,6 +251,9 @@ def export_web_data(
                 "peg": r["peg"],
                 "pbrp": r["pbr_10y_pct"],
                 "perp": r["per_10y_pct"],
+                "rs": r["rs_rating"],
+                "bb": r["bb_pct_b"],
+                "spd": r["sector_per_discount"],
                 "rk30": int(r["risk_disclosure_30d"] or 0),
                 "rk90": int(r["risk_disclosure_90d"] or 0),
                 "ps30": int(r["positive_disclosure_30d"] or 0),
@@ -192,41 +261,90 @@ def export_web_data(
             by_country.setdefault(country, []).append(item)
             stock_id_meta.append((int(r["stock_id"]), r["stock_code"], currency))
 
-        # Build summary per country
         summary: dict[str, Any] = {"generated_at": generated_at, "countries": {}}
         for country_key in ("KR", "US"):
             items = by_country.get(country_key, [])
             adv = sum(1 for x in items if (x["r1d"] or 0) > 0)
             dec = sum(1 for x in items if (x["r1d"] or 0) < 0)
+            adv_1m = sum(1 for x in items if (x["r1m"] or 0) > 0)
+            dec_1m = sum(1 for x in items if (x["r1m"] or 0) < 0)
+            adr_20d = round((adv_1m / dec_1m) * 100.0, 1) if dec_1m > 0 else None
+
+            d60_vals = [x["d60"] for x in items if x["d60"] is not None]
+            above_ma60_pct = (
+                round((sum(1 for v in d60_vals if v > 0) / len(d60_vals)) * 100.0, 1)
+                if d60_vals
+                else None
+            )
+            rsi_vals = [x["rsi"] for x in items if x["rsi"] is not None]
+            rsi_oversold_pct = (
+                round((sum(1 for v in rsi_vals if v <= 30) / len(rsi_vals)) * 100.0, 1)
+                if rsi_vals
+                else None
+            )
+            new_high_52w = sum(1 for x in items if x["mdd"] is not None and x["mdd"] >= -2.0)
+            deep_mdd_52w = sum(1 for x in items if x["mdd"] is not None and x["mdd"] <= -40.0)
+
+            pbr_vals = [x["pbr"] for x in items if x["pbr"] is not None and 0 < x["pbr"] < 100]
+            per_vals = [x["per"] for x in items if x["per"] is not None and 0 < x["per"] < 200]
+            med_pbr = round(median(pbr_vals), 2) if pbr_vals else None
+            med_per = round(median(per_vals), 1) if per_vals else None
+
             r1d_vals = [x["r1d"] for x in items if x["r1d"] is not None]
             r1m_vals = [x["r1m"] for x in items if x["r1m"] is not None]
             latest_dt = max((x["dt"] for x in items), default="-")
 
-            # Sector averages (top sectors by count >= 5)
-            sec_buckets: dict[str, list[float]] = {}
+            # Complete sector analytics table
+            sec_groups: dict[str, list[dict[str, Any]]] = {}
             for x in items:
-                if x["sec"] and x["r1m"] is not None:
-                    sec_buckets.setdefault(x["sec"], []).append(x["r1m"])
-            sectors = [
-                {
-                    "sector": sec,
-                    "count": len(vals),
-                    "avg_1m": round(sum(vals) / len(vals), 2),
-                }
-                for sec, vals in sec_buckets.items()
-                if len(vals) >= 5
-            ]
-            sectors.sort(key=lambda s: s["avg_1m"], reverse=True)
+                sec_name = x["sec"] or "기타/미분류"
+                sec_groups.setdefault(sec_name, []).append(x)
 
+            sectors: list[dict[str, Any]] = []
+            for sec_name, grp in sec_groups.items():
+                if len(grp) < 2 and sec_name != "기타/미분류":
+                    continue
+                g_r1d = [x["r1d"] for x in grp if x["r1d"] is not None]
+                g_r1w = [x["r1w"] for x in grp if x["r1w"] is not None]
+                g_r1m = [x["r1m"] for x in grp if x["r1m"] is not None]
+                g_r3m = [x["r3m"] for x in grp if x["r3m"] is not None]
+                g_roe = [x["roe"] for x in grp if x["roe"] is not None and -100 < x["roe"] < 200]
+                g_per = [x["per"] for x in grp if x["per"] is not None and 0 < x["per"] < 200]
+                g_pbr = [x["pbr"] for x in grp if x["pbr"] is not None and 0 < x["pbr"] < 100]
+                g_mdd = [x["mdd"] for x in grp if x["mdd"] is not None]
+                sectors.append(
+                    {
+                        "sector": sec_name,
+                        "count": len(grp),
+                        "avg_1d": round(sum(g_r1d) / len(g_r1d), 2) if g_r1d else None,
+                        "avg_1w": round(sum(g_r1w) / len(g_r1w), 2) if g_r1w else None,
+                        "avg_1m": round(sum(g_r1m) / len(g_r1m), 2) if g_r1m else None,
+                        "avg_3m": round(sum(g_r3m) / len(g_r3m), 2) if g_r3m else None,
+                        "avg_roe": round(sum(g_roe) / len(g_roe), 1) if g_roe else None,
+                        "med_per": round(median(g_per), 1) if g_per else None,
+                        "med_pbr": round(median(g_pbr), 2) if g_pbr else None,
+                        "avg_mdd": round(sum(g_mdd) / len(g_mdd), 1) if g_mdd else None,
+                    }
+                )
+            sectors.sort(key=lambda s: (s["avg_1m"] is None, -(s["avg_1m"] or -999)))
+
+            named_sectors = [s for s in sectors if s["sector"] != "기타/미분류" and s["count"] >= 3]
             summary["countries"][country_key] = {
                 "count": len(items),
                 "as_of_date": latest_dt,
                 "advancers": adv,
                 "decliners": dec,
+                "adr_20d": adr_20d,
+                "above_ma60_pct": above_ma60_pct,
+                "rsi_oversold_pct": rsi_oversold_pct,
+                "new_high_52w": new_high_52w,
+                "deep_mdd_52w": deep_mdd_52w,
+                "median_pbr": med_pbr,
+                "median_per": med_per,
                 "avg_1d": round(sum(r1d_vals) / len(r1d_vals), 2) if r1d_vals else None,
                 "avg_1m": round(sum(r1m_vals) / len(r1m_vals), 2) if r1m_vals else None,
-                "top_sectors": sectors[:6],
-                "bottom_sectors": sectors[-6:][::-1] if len(sectors) >= 6 else [],
+                "top_sectors": named_sectors[:6],
+                "sectors": sectors,
             }
 
         _write_json(target_dir / "summary.json", summary)
@@ -237,7 +355,6 @@ def export_web_data(
         if include_details:
             details_dir.mkdir(parents=True, exist_ok=True)
 
-            # Preload annual financials by stock_code
             fin_map: dict[str, list[dict[str, Any]]] = {}
             for fr in conn.execute(
                 """
@@ -252,7 +369,6 @@ def export_web_data(
             ).fetchall():
                 fin_map.setdefault(fr["stock_code"], []).append(dict(fr))
 
-            # Preload recent disclosures by stock_code
             disc_map: dict[str, list[dict[str, Any]]] = {}
             for dr in conn.execute(
                 """
@@ -288,7 +404,6 @@ def export_web_data(
 
                 candles = _compress_prices_for_chart(price_rows, div)
 
-                # Deduplicate CFS over OFS per year
                 by_year: dict[int, dict[str, Any]] = {}
                 for fr in fin_map.get(code, []):
                     y = int(fr["bsns_year"])

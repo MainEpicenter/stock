@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+import math
+from statistics import median
 from typing import Any
 
 from src.db.connection import db_session
@@ -26,6 +28,20 @@ def _sma(values: list[int], window: int) -> float | None:
     if len(values) < window:
         return None
     return round(sum(values[-window:]) / window, 2)
+
+
+def _bollinger_pct_b(closes: list[int], window: int = 20) -> float | None:
+    if len(closes) < window:
+        return None
+    sample = closes[-window:]
+    mean = sum(sample) / window
+    var = sum((x - mean) ** 2 for x in sample) / window
+    std = math.sqrt(var)
+    if std <= 0:
+        return 50.0
+    lower = mean - 2.0 * std
+    upper = mean + 2.0 * std
+    return round(((closes[-1] - lower) / (upper - lower)) * 100.0, 1)
 
 
 def _compute_rsi(closes: list[int], period: int = 14) -> float | None:
@@ -81,13 +97,13 @@ def compute_all_metrics(stock_codes: list[str] | None = None) -> int:
         if stock_codes:
             placeholders = ",".join("?" for _ in stock_codes)
             stocks = conn.execute(
-                f"SELECT stock_id, stock_code, currency, market_cap, shares_outstanding "
+                f"SELECT stock_id, stock_code, country, currency, sector, market_cap, shares_outstanding "
                 f"FROM stocks WHERE stock_code IN ({placeholders})",
                 stock_codes,
             ).fetchall()
         else:
             stocks = conn.execute(
-                "SELECT stock_id, stock_code, currency, market_cap, shares_outstanding "
+                "SELECT stock_id, stock_code, country, currency, sector, market_cap, shares_outstanding "
                 "FROM stocks WHERE is_active = 1"
             ).fetchall()
 
@@ -117,12 +133,14 @@ def compute_all_metrics(stock_codes: list[str] | None = None) -> int:
             ]
 
         now = _now_iso()
-        out_rows: list[tuple] = []
+        raw_items: list[dict[str, Any]] = []
 
         for st in stocks:
             stock_id = int(st["stock_id"])
             code = st["stock_code"]
+            country = st["country"] or "KR"
             currency = st["currency"] or "KRW"
+            sector = st["sector"] or ""
             price_divisor = 100.0 if currency == "USD" else 1.0
             shares = int(st["shares_outstanding"]) if st["shares_outstanding"] else None
             stored_mcap = int(st["market_cap"]) if st["market_cap"] else None
@@ -154,7 +172,22 @@ def compute_all_metrics(stock_codes: list[str] | None = None) -> int:
             ret_1w = _pct_change(cur_close, closes[-6]) if len(closes) >= 6 else None
             ret_1m = _pct_change(cur_close, closes[-21]) if len(closes) >= 21 else None
             ret_3m = _pct_change(cur_close, closes[-61]) if len(closes) >= 61 else None
+            ret_6m = _pct_change(cur_close, closes[-121]) if len(closes) >= 121 else None
             ret_1y = _pct_change(cur_close, closes[-241]) if len(closes) >= 241 else None
+
+            # Weighted momentum score for RS Rating
+            rs_components = []
+            if ret_3m is not None:
+                rs_components.append((0.4, ret_3m))
+            if ret_6m is not None:
+                rs_components.append((0.3, ret_6m))
+            if ret_1y is not None:
+                rs_components.append((0.3, ret_1y))
+            if rs_components:
+                w_sum = sum(w for w, _ in rs_components)
+                rs_raw = sum(w * v for w, v in rs_components) / w_sum
+            else:
+                rs_raw = ret_1m
 
             # MDD (52w ~252 trading days, 3y ~756 trading days)
             high_52w = max(closes[-252:])
@@ -162,7 +195,7 @@ def compute_all_metrics(stock_codes: list[str] | None = None) -> int:
             high_3y = max(closes[-756:])
             mdd_3y = round(((cur_close - high_3y) / high_3y) * 100.0, 2) if high_3y > 0 else None
 
-            # Moving averages & disparity
+            # Moving averages, disparity, RSI, Bollinger %B
             ma20 = _sma(closes, 20)
             ma60 = _sma(closes, 60)
             ma120 = _sma(closes, 120)
@@ -172,6 +205,7 @@ def compute_all_metrics(stock_codes: list[str] | None = None) -> int:
             disp_120 = round(((cur_close / ma120) - 1.0) * 100.0, 2) if ma120 and ma120 > 0 else None
 
             rsi_14 = _compute_rsi(closes[-60:], period=14)
+            bb_pct_b = _bollinger_pct_b(closes, window=20)
 
             vol_ratio_20d = None
             if len(volumes) >= 20:
@@ -286,58 +320,96 @@ def compute_all_metrics(stock_codes: list[str] | None = None) -> int:
 
             risk_30d, risk_90d, pos_30d = disc_stats.get(code, [0, 0, 0])
 
-            out_rows.append(
-                (
-                    code,
-                    as_of_date,
-                    cur_close,
-                    mcap,
-                    ret_1d,
-                    ret_1w,
-                    ret_1m,
-                    ret_3m,
-                    ret_1y,
-                    mdd_52w,
-                    mdd_3y,
-                    ma20,
-                    ma60,
-                    ma120,
-                    ma240,
-                    disp_20,
-                    disp_60,
-                    disp_120,
-                    rsi_14,
-                    vol_ratio_20d,
-                    latest_bsns_year,
-                    latest_roe,
-                    latest_roa,
-                    latest_op_margin,
-                    latest_debt_ratio,
-                    latest_current_ratio,
-                    latest_rev_yoy,
-                    latest_op_yoy,
-                    capital_impaired,
-                    retained_earnings_ratio,
-                    roe_3y_avg,
-                    roe_5y_avg,
-                    rev_cagr_3y,
-                    op_cagr_3y,
-                    rev_cagr_5y,
-                    op_margin_chg_3y,
-                    consec_profit_years,
-                    consec_rev_growth_years,
-                    per,
-                    pbr,
-                    psr,
-                    peg,
-                    pbr_10y_pct,
-                    per_10y_pct,
-                    risk_30d,
-                    risk_90d,
-                    pos_30d,
-                    now,
-                )
+            raw_items.append(
+                {
+                    "country": country,
+                    "sector": sector,
+                    "rs_raw": rs_raw,
+                    "per": per,
+                    "bb_pct_b": bb_pct_b,
+                    "base": (
+                        code,
+                        as_of_date,
+                        cur_close,
+                        mcap,
+                        ret_1d,
+                        ret_1w,
+                        ret_1m,
+                        ret_3m,
+                        ret_1y,
+                        mdd_52w,
+                        mdd_3y,
+                        ma20,
+                        ma60,
+                        ma120,
+                        ma240,
+                        disp_20,
+                        disp_60,
+                        disp_120,
+                        rsi_14,
+                        vol_ratio_20d,
+                        latest_bsns_year,
+                        latest_roe,
+                        latest_roa,
+                        latest_op_margin,
+                        latest_debt_ratio,
+                        latest_current_ratio,
+                        latest_rev_yoy,
+                        latest_op_yoy,
+                        capital_impaired,
+                        retained_earnings_ratio,
+                        roe_3y_avg,
+                        roe_5y_avg,
+                        rev_cagr_3y,
+                        op_cagr_3y,
+                        rev_cagr_5y,
+                        op_margin_chg_3y,
+                        consec_profit_years,
+                        consec_rev_growth_years,
+                        per,
+                        pbr,
+                        psr,
+                        peg,
+                        pbr_10y_pct,
+                        per_10y_pct,
+                    ),
+                    "tail": (risk_30d, risk_90d, pos_30d, now),
+                }
             )
+
+        # Cross-sectional pass: RS Rating (0..99 per country) & Sector PER Discount (%)
+        rs_by_country: dict[str, list[float]] = {}
+        per_by_sector: dict[tuple[str, str], list[float]] = {}
+        for it in raw_items:
+            if it["rs_raw"] is not None:
+                rs_by_country.setdefault(it["country"], []).append(it["rs_raw"])
+            if it["sector"] and it["per"] is not None and 0 < it["per"] < 200:
+                per_by_sector.setdefault((it["country"], it["sector"]), []).append(it["per"])
+
+        for c_key in rs_by_country:
+            rs_by_country[c_key].sort()
+
+        sector_med_per: dict[tuple[str, str], float] = {
+            k: median(vals) for k, vals in per_by_sector.items() if len(vals) >= 3
+        }
+
+        from bisect import bisect_right
+
+        out_rows: list[tuple] = []
+        for it in raw_items:
+            rs_rating = None
+            if it["rs_raw"] is not None:
+                arr = rs_by_country.get(it["country"], [])
+                if arr:
+                    rank = bisect_right(arr, it["rs_raw"])
+                    rs_rating = round(min(99.0, (rank / len(arr)) * 99.0), 1)
+
+            sec_per_disc = None
+            med_p = sector_med_per.get((it["country"], it["sector"]))
+            if med_p and med_p > 0 and it["per"] is not None and it["per"] > 0:
+                sec_per_disc = round(((it["per"] / med_p) - 1.0) * 100.0, 1)
+
+            out_rows.append(it["base"] + (rs_rating, it["bb_pct_b"], sec_per_disc) + it["tail"])
 
         if out_rows:
             conn.executemany(
@@ -353,12 +425,13 @@ def compute_all_metrics(stock_codes: list[str] | None = None) -> int:
                     roe_3y_avg, roe_5y_avg, rev_cagr_3y, op_cagr_3y, rev_cagr_5y,
                     op_margin_chg_3y, consec_profit_years, consec_rev_growth_years,
                     per, pbr, psr, peg, pbr_10y_pct, per_10y_pct,
+                    rs_rating, bb_pct_b, sector_per_discount,
                     risk_disclosure_30d, risk_disclosure_90d, positive_disclosure_30d,
                     updated_at
                 ) VALUES (
                     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                    ?, ?, ?, ?, ?, ?, ?, ?
+                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
                 )
                 ON CONFLICT(stock_code) DO UPDATE SET
                     as_of_date = excluded.as_of_date,
@@ -404,6 +477,9 @@ def compute_all_metrics(stock_codes: list[str] | None = None) -> int:
                     peg = excluded.peg,
                     pbr_10y_pct = excluded.pbr_10y_pct,
                     per_10y_pct = excluded.per_10y_pct,
+                    rs_rating = excluded.rs_rating,
+                    bb_pct_b = excluded.bb_pct_b,
+                    sector_per_discount = excluded.sector_per_discount,
                     risk_disclosure_30d = excluded.risk_disclosure_30d,
                     risk_disclosure_90d = excluded.risk_disclosure_90d,
                     positive_disclosure_30d = excluded.positive_disclosure_30d,

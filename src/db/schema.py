@@ -126,6 +126,9 @@ CREATE TABLE IF NOT EXISTS daily_metrics (
     peg REAL,
     pbr_10y_pct REAL,
     per_10y_pct REAL,
+    rs_rating REAL,
+    bb_pct_b REAL,
+    sector_per_discount REAL,
     risk_disclosure_30d INTEGER NOT NULL DEFAULT 0,
     risk_disclosure_90d INTEGER NOT NULL DEFAULT 0,
     positive_disclosure_30d INTEGER NOT NULL DEFAULT 0,
@@ -151,6 +154,13 @@ CREATE TABLE IF NOT EXISTS price_backfill_state (
     rows_count INTEGER NOT NULL DEFAULT 0,
     completed_at TEXT NOT NULL,
     FOREIGN KEY (stock_id) REFERENCES stocks(stock_id) ON DELETE CASCADE
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS macro_series (
+    series_id TEXT NOT NULL,
+    obs_date TEXT NOT NULL,
+    value REAL NOT NULL,
+    PRIMARY KEY (series_id, obs_date)
 ) WITHOUT ROWID;
 """
 
@@ -196,6 +206,9 @@ DAILY_METRICS_MIGRATION_COLUMNS = [
     ("peg", "REAL"),
     ("pbr_10y_pct", "REAL"),
     ("per_10y_pct", "REAL"),
+    ("rs_rating", "REAL"),
+    ("bb_pct_b", "REAL"),
+    ("sector_per_discount", "REAL"),
     ("risk_disclosure_90d", "INTEGER NOT NULL DEFAULT 0"),
     ("positive_disclosure_30d", "INTEGER NOT NULL DEFAULT 0"),
 ]
