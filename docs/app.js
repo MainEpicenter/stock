@@ -232,17 +232,18 @@
       idxGrid.innerHTML = idxDefs
         .map((d) => {
           const c = cards[d.id];
+          const acc = !c || c.pct_1d == null ? "accent-top-flat" : c.pct_1d > 0 ? "accent-top-up" : c.pct_1d < 0 ? "accent-top-down" : "accent-top-flat";
           return `
-            <div class="glass-card cursor-pointer px-3.5 py-2.5 hover:border-blue-500/60" data-goto-macro="1">
-              <div class="flex items-center justify-between text-[11px] text-slate-400">
-                <span class="font-semibold text-slate-300">${d.label}</span>
-                <span>${c ? esc(c.date) : "-"}</span>
+            <div class="glass-card ${acc} tnum cursor-pointer px-4 py-3 hover:border-blue-400" data-goto-macro="1">
+              <div class="flex items-center justify-between text-xs text-slate-400">
+                <span class="font-bold text-slate-200">${d.label}</span>
+                <span class="text-[11px]">${c ? esc(c.date) : "-"}</span>
               </div>
-              <div class="mt-1 flex items-baseline justify-between gap-2">
-                <span class="text-base font-bold text-white">${c ? fmtNum(c.value, 2) : "-"}</span>
-                <span class="text-xs font-semibold">${pctHtml(c?.pct_1d)}</span>
+              <div class="mt-1.5 flex items-baseline justify-between gap-2">
+                <span class="text-lg font-extrabold tracking-tight text-white">${c ? fmtNum(c.value, 2) : "-"}</span>
+                <span class="text-sm font-bold">${pctHtml(c?.pct_1d)}</span>
               </div>
-              <div class="mt-0.5 text-[10px] text-slate-400">1개월 ${pctHtml(c?.pct_1m)}</div>
+              <div class="mt-1 text-[11px] text-slate-400">1개월 추세 ${pctHtml(c?.pct_1m)}</div>
             </div>`;
         })
         .join("");
@@ -283,26 +284,26 @@
     const [hyLabel, hyCls] = hyTag(hy);
 
     const defs = [
-      { title: "CNN 공포·탐욕", tip: "0~100 심리 지수: 25 이하 극심한 공포(분할매수 구간), 75 이상 과열", val: fg ? `${fmtNum(fg.value, 0)} / 100` : "-", sub: fg ? `1M ${deltaBadge(fg.chg_1m)}` : "-", badge: fgLabel, cls: fgCls },
-      { title: "VIX 공포지수", tip: "S&P500 변동성 지수: 15 이하 안정, 20~30 경계, 30 이상 패닉(역발상 기회)", val: vix ? fmtNum(vix.value, 1) : "-", sub: vix ? `1D ${deltaBadge(vix.chg_1d)}` : "-", badge: vixLabel, cls: vixCls },
-      { title: "원/달러 환율", tip: "환율 급등 시 외국인 수급 부담, 고점 꺾일 때 국내 증시 반등 경향", val: fx ? fmtNum(fx.value, 1) + "원" : "-", sub: fx ? `1M ${deltaBadge(fx.chg_1m)}` : "-", badge: fx?.value >= 1400 ? "고환율" : "보통", cls: fx?.value >= 1400 ? "badge-risk" : "badge-normal" },
-      { title: "미국 10Y 금리", tip: "글로벌 할인율 기준: 급등 시 성장주 PER 부담, 하락 시 성장주 우호적", val: us10 ? fmtNum(us10.value, 2) + "%" : "-", sub: us10 ? `1M ${deltaBadge(us10.chg_1m, "%p")}` : "-", badge: us10?.value >= 4.5 ? "고금리" : "중립", cls: us10?.value >= 4.5 ? "badge-risk" : "badge-normal" },
-      { title: "미국 10Y-2Y", tip: "장단기 금리차: 마이너스(역전) 및 역전 해소 직후 경기 침체 경계", val: sp102 ? fmtNum(sp102.value, 2) + "%p" : "-", sub: sp102 ? `1M ${deltaBadge(sp102.chg_1m)}` : "-", badge: sp102?.value < 0 ? "역전" : "정상", cls: sp102?.value < 0 ? "badge-risk" : "badge-positive" },
-      { title: "한·미 10Y 금리차", tip: "한국 10Y - 미국 10Y: 역전폭 확대 시 원화 약세 압력", val: krus ? fmtNum(krus.value, 2) + "%p" : "-", sub: cards.KR_10Y ? `한10Y ${fmtNum(cards.KR_10Y.value, 2)}%` : "-", badge: krus?.value < 0 ? "역전" : "정상", cls: krus?.value < 0 ? "badge-earnings" : "badge-positive" },
-      { title: "신용스트레스", tip: "국채(IEF)÷하이일드(HYG)×100: 1개월 +2.5 이상 급등 시 회사채 신용 위험 경계", val: hy ? fmtNum(hy.value, 1) : "-", sub: hy ? `1M ${deltaBadge(hy.chg_1m)}` : "-", badge: hyLabel, cls: hyCls },
-      { title: "반도체 (SOX)", tip: "필라델피아 반도체 지수: 코스피 및 나스닥 기술주 핵심 선행지표", val: sox ? fmtNum(sox.value, 0) : "-", sub: sox ? `1D ${deltaBadge(sox.chg_1d)}` : "-", badge: "선행", cls: "badge-earnings" },
+      { title: "CNN 공포·탐욕", acc: "accent-left-fear", tip: "0~100 심리 지수: 25 이하 극심한 공포(분할매수 구간), 75 이상 과열", val: fg ? `${fmtNum(fg.value, 0)} / 100` : "-", sub: fg ? `1M ${deltaBadge(fg.chg_1m)}` : "-", badge: fgLabel, cls: fgCls },
+      { title: "VIX 공포지수", acc: "accent-left-fear", tip: "S&P500 변동성 지수: 15 이하 안정, 20~30 경계, 30 이상 패닉(역발상 기회)", val: vix ? fmtNum(vix.value, 1) : "-", sub: vix ? `1D ${deltaBadge(vix.chg_1d)}` : "-", badge: vixLabel, cls: vixCls },
+      { title: "원/달러 환율", acc: "accent-left-fx", tip: "환율 급등 시 외국인 수급 부담, 고점 꺾일 때 국내 증시 반등 경향", val: fx ? fmtNum(fx.value, 1) + "원" : "-", sub: fx ? `1M ${deltaBadge(fx.chg_1m)}` : "-", badge: fx?.value >= 1400 ? "고환율" : "보통", cls: fx?.value >= 1400 ? "badge-risk" : "badge-normal" },
+      { title: "미국 10Y 금리", acc: "accent-left-rate", tip: "글로벌 할인율 기준: 급등 시 성장주 PER 부담, 하락 시 성장주 우호적", val: us10 ? fmtNum(us10.value, 2) + "%" : "-", sub: us10 ? `1M ${deltaBadge(us10.chg_1m, "%p")}` : "-", badge: us10?.value >= 4.5 ? "고금리" : "중립", cls: us10?.value >= 4.5 ? "badge-risk" : "badge-normal" },
+      { title: "미국 10Y-2Y", acc: "accent-left-rate", tip: "장단기 금리차: 마이너스(역전) 및 역전 해소 직후 경기 침체 경계", val: sp102 ? fmtNum(sp102.value, 2) + "%p" : "-", sub: sp102 ? `1M ${deltaBadge(sp102.chg_1m)}` : "-", badge: sp102?.value < 0 ? "역전" : "정상", cls: sp102?.value < 0 ? "badge-risk" : "badge-positive" },
+      { title: "한·미 10Y 금리차", acc: "accent-left-rate", tip: "한국 10Y - 미국 10Y: 역전폭 확대 시 원화 약세 압력", val: krus ? fmtNum(krus.value, 2) + "%p" : "-", sub: cards.KR_10Y ? `한10Y ${fmtNum(cards.KR_10Y.value, 2)}%` : "-", badge: krus?.value < 0 ? "역전" : "정상", cls: krus?.value < 0 ? "badge-earnings" : "badge-positive" },
+      { title: "신용스트레스", acc: "accent-left-fear", tip: "국채(IEF)÷하이일드(HYG)×100: 1개월 +2.5 이상 급등 시 회사채 신용 위험 경계", val: hy ? fmtNum(hy.value, 1) : "-", sub: hy ? `1M ${deltaBadge(hy.chg_1m)}` : "-", badge: hyLabel, cls: hyCls },
+      { title: "반도체 (SOX)", acc: "accent-left-semi", tip: "필라델피아 반도체 지수: 코스피 및 나스닥 기술주 핵심 선행지표", val: sox ? fmtNum(sox.value, 0) : "-", sub: sox ? `1D ${deltaBadge(sox.chg_1d)}` : "-", badge: "선행", cls: "badge-earnings" },
     ];
 
     $("macroPulseGrid").innerHTML = defs
       .map(
         (d) => `
-        <div class="glass-card cursor-pointer p-2.5 hover:border-slate-600" data-goto-macro="1" title="${esc(d.tip)}">
+        <div class="glass-card ${d.acc} tnum cursor-pointer p-3 hover:border-blue-400" data-goto-macro="1" title="${esc(d.tip)}">
           <div class="flex items-center justify-between gap-1">
-            <span class="truncate text-[10px] text-slate-400">${d.title}</span>
-            <span class="${d.cls} shrink-0 rounded px-1 py-0.2 text-[9px]">${d.badge}</span>
+            <span class="truncate text-[11px] font-semibold text-slate-300">${d.title}</span>
+            <span class="${d.cls} shrink-0 rounded px-1.5 py-0.5 text-[10px]">${d.badge}</span>
           </div>
-          <div class="mt-1 text-sm font-bold text-white">${d.val}</div>
-          <div class="mt-0.5 text-[10px] text-slate-400">${d.sub}</div>
+          <div class="mt-1.5 text-[15px] font-extrabold text-white">${d.val}</div>
+          <div class="mt-0.5 text-[11px] text-slate-400">${d.sub}</div>
         </div>`
       )
       .join("");
@@ -495,19 +496,19 @@
               </div>
               <div class="text-[11px] text-slate-400">${esc(x.c)} · ${esc(x.mk)}${x.sec ? " · " + esc(x.sec) : ""}${memo ? ` · <span class="text-amber-300">${esc(memo)}</span>` : ""}</div>
             </td>
-            <td class="px-2 py-2.5 text-right font-medium text-slate-100">${fmtPrice(x.p, x.cur)}</td>
-            <td class="px-2 py-2.5 text-right">${pctHtml(x.r1d)}</td>
-            <td class="px-2 py-2.5 text-right">${pctHtml(x.r1m)}</td>
-            <td class="px-2 py-2.5 text-right">${pctHtml(x.mdd)}</td>
-            <td class="px-2 py-2.5 text-right font-semibold ${x.rs >= 80 ? "text-amber-400" : "text-slate-300"}">${fmtNum(x.rs, 0)}</td>
-            <td class="px-2 py-2.5 text-right ${x.rsi !== null && x.rsi <= 30 ? "font-bold text-emerald-400" : "text-slate-300"}">${fmtNum(x.rsi, 0)}</td>
-            <td class="px-2 py-2.5 text-right ${x.bb !== null && x.bb <= 10 ? "font-bold text-emerald-400" : "text-slate-400"}">${x.bb !== null ? fmtNum(x.bb, 0) + "%" : "-"}</td>
-            <td class="px-2 py-2.5 text-right font-semibold ${x.roe >= 15 ? "text-emerald-400" : "text-slate-200"}">${fmtNum(x.roe, 1)}</td>
-            <td class="px-2 py-2.5 text-right">${pctHtml(x.rc3)}</td>
-            <td class="px-2 py-2.5 text-right">${pctHtml(x.oc3)}</td>
-            <td class="px-2 py-2.5 text-right text-slate-300">${fmtNum(x.per, 1)}</td>
-            <td class="px-2 py-2.5 text-right text-slate-300">${fmtNum(x.pbr, 2)}</td>
-            <td class="pl-2 py-2.5 text-right ${x.pbrp !== null && x.pbrp <= 25 ? "font-bold text-amber-400" : "text-slate-300"}">${x.pbrp !== null ? fmtNum(x.pbrp, 0) + "%" : "-"}</td>
+            <td class="px-2.5 py-3 text-right font-semibold text-slate-100">${fmtPrice(x.p, x.cur)}</td>
+            <td class="px-2.5 py-3 text-right">${pctHtml(x.r1d)}</td>
+            <td class="px-2.5 py-3 text-right">${pctHtml(x.r1m)}</td>
+            <td class="px-2.5 py-3 text-right">${pctHtml(x.mdd)}</td>
+            <td class="px-2.5 py-3 text-right">${x.rs >= 80 ? `<span class="pill-hot">${fmtNum(x.rs, 0)}</span>` : `<span class="text-slate-300">${fmtNum(x.rs, 0)}</span>`}</td>
+            <td class="px-2.5 py-3 text-right">${x.rsi !== null && x.rsi <= 30 ? `<span class="pill-good">${fmtNum(x.rsi, 0)}</span>` : `<span class="text-slate-300">${fmtNum(x.rsi, 0)}</span>`}</td>
+            <td class="px-2.5 py-3 text-right">${x.bb !== null && x.bb <= 10 ? `<span class="pill-good">${fmtNum(x.bb, 0)}%</span>` : `<span class="text-slate-400">${x.bb !== null ? fmtNum(x.bb, 0) + "%" : "-"}</span>`}</td>
+            <td class="px-2.5 py-3 text-right">${x.roe >= 15 ? `<span class="pill-good">${fmtNum(x.roe, 1)}</span>` : `<span class="text-slate-200">${fmtNum(x.roe, 1)}</span>`}</td>
+            <td class="px-2.5 py-3 text-right">${pctHtml(x.rc3)}</td>
+            <td class="px-2.5 py-3 text-right">${pctHtml(x.oc3)}</td>
+            <td class="px-2.5 py-3 text-right text-slate-200">${fmtNum(x.per, 1)}</td>
+            <td class="px-2.5 py-3 text-right text-slate-200">${fmtNum(x.pbr, 2)}</td>
+            <td class="pl-2.5 pr-3 py-3 text-right">${x.pbrp !== null && x.pbrp <= 25 ? `<span class="pill-value">${fmtNum(x.pbrp, 0)}%</span>` : `<span class="text-slate-300">${x.pbrp !== null ? fmtNum(x.pbrp, 0) + "%" : "-"}</span>`}</td>
           </tr>`;
         })
         .join("");
@@ -1336,6 +1337,21 @@
       closeModal();
       closeCompareModal();
     }
+  });
+
+  // Theme toggle (Dark / Light)
+  function applyTheme(mode) {
+    const isLight = mode === "light";
+    document.documentElement.classList.toggle("light", isLight);
+    document.documentElement.classList.toggle("dark", !isLight);
+    const btn = $("btnThemeToggle");
+    if (btn) btn.textContent = isLight ? "🌙 다크" : "☀️ 라이트";
+    localStorage.setItem("stock_analyzer_theme", mode);
+  }
+  applyTheme(localStorage.getItem("stock_analyzer_theme") || "dark");
+  $("btnThemeToggle")?.addEventListener("click", () => {
+    const next = document.documentElement.classList.contains("light") ? "dark" : "light";
+    applyTheme(next);
   });
 
   loadInitialData();
