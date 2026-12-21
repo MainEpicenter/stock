@@ -2,6 +2,7 @@
 set -euo pipefail
 
 PROJECT_DIR="${HOME}/work/stock"
+DEPLOY_KEY="${HOME}/.secrets/stock_deploy_key"
 cd "${PROJECT_DIR}"
 
 echo "=== [1/3] 지표 계산 (compute-metrics) ==="
@@ -20,10 +21,16 @@ git init -b gh-pages >/dev/null
 git config user.name "Stock Bot"
 git config user.email "stock-bot@users.noreply.github.com"
 git add -A
-git commit -m "Publish static dashboard data ($(date '+%Y-%m-%d %H:%M'))" >/dev/null
+git commit -m "Auto-publish dashboard data ($(date '+%Y-%m-%d %H:%M KST'))" >/dev/null
 
 REMOTE_URL="$(git -C "${PROJECT_DIR}" remote get-url origin)"
 git remote add origin "${REMOTE_URL}"
-git push -f origin gh-pages
+
+if [ -f "${DEPLOY_KEY}" ]; then
+  GIT_SSH_COMMAND="ssh -i ${DEPLOY_KEY} -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" \
+    git push -f origin gh-pages
+else
+  git push -f origin gh-pages
+fi
 
 echo "=== GitHub Pages 배포 완료! ==="

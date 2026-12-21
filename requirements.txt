@@ -1,8 +1,10 @@
 ﻿anyio==4.16.0
 beautifulsoup4==4.15.0
 certifi==2026.11.20
+cffi==2.1.1
 charset-normalizer==3.5.3
 colorama==0.4.6
+curl_cffi==0.17.1
 finance-datareader==0.9.208
 h11==0.16.0
 httpcore==1.0.9
@@ -13,9 +15,14 @@ narwhals==2.31.0
 numpy==2.5.5
 packaging==26.4
 pandas==3.1.2
+peewee==4.5.3
+platformdirs==4.16.0
 plotly==7.2.0
+protobuf==7.37.1
+pycparser==3.12
 python-dateutil==4.0.0
 python-dotenv==1.2.4
+pytz==2026.6
 requests==2.34.2
 requests-file==3.0.1
 soupsieve==4.1.6
@@ -24,3 +31,5 @@ tqdm==4.70.2
 typing_extensions==4.16.0
 tzdata==2026.6
 urllib3==2.8.1
+websockets==17.4
+yfinance==1.9.0
