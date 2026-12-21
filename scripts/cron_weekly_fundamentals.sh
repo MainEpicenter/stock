@@ -17,9 +17,10 @@ if ! flock -n 200; then
 fi
 
 {
-  echo "=== [$(date '+%Y-%m-%d %H:%M:%S')] 주간 재무제표 갱신 시작 (당해연도: ${CUR_YEAR}) ==="
+  PREV_YEAR="$((CUR_YEAR - 1))"
+  echo "=== [$(date '+%Y-%m-%d %H:%M:%S')] 주간 재무제표 갱신 시작 (${PREV_YEAR}~${CUR_YEAR}) ==="
   .venv/bin/python -m src.collector.cli sync-dart-corps
-  .venv/bin/python -m src.collector.cli fetch-dart-raw --start-year "${CUR_YEAR}" --end-year "${CUR_YEAR}" --quarter-year "${CUR_YEAR}" --disc-days 7 --no-resume
+  .venv/bin/python -m src.collector.cli fetch-dart-raw --start-year "${PREV_YEAR}" --end-year "${CUR_YEAR}" --quarter-year "${CUR_YEAR}" --disc-days 7 --no-resume
   .venv/bin/python -m src.collector.cli parse-dart-raw
 
   # 매월 첫째 주(1~7일)에는 미국 SEC 재무제표 갱신 + SQLite VACUUM 수행

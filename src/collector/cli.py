@@ -208,6 +208,7 @@ def main() -> None:
 
     p_export = sub.add_parser("export-web-data", help="Export static JSON files into docs/data/ for GitHub Pages")
     p_export.add_argument("--no-details", action="store_true", help="Skip per-stock detail JSON files")
+    p_export.add_argument("--country", choices=["KR", "US"], default=None, help="Only regenerate details for KR or US")
 
     p_macro = sub.add_parser("sync-macro", help="Sync 10y US/KR rates, VIX, CNN Fear & Greed, FX, SOX, Copper/Gold")
     p_macro.add_argument("--years", type=int, default=10, help="Lookback years (default: 10)")
@@ -318,7 +319,10 @@ def main() -> None:
         print(f"SEC 원본 파싱 완료 (API 호출 0건): {res}")
     elif args.command == "export-web-data":
         init_db()
-        res = export_web_data(include_details=not args.no_details)
+        res = export_web_data(
+            include_details=not args.no_details,
+            detail_country=args.country,
+        )
         print(f"정적 웹 데이터 내보내기 완료 (docs/data/): {res}")
     elif args.command == "sync-macro":
         init_db()

@@ -55,10 +55,19 @@
     resizeObservers: new Map(),
     currentModalCode: null,
     currentDetailPrices: [],
+    currentCompareItems: [],
+    currentCompareDetails: [],
     lastFiltered: [],
   };
 
   const $ = (id) => document.getElementById(id);
+
+  function getChartTheme() {
+    const isLight = document.documentElement.classList.contains("light");
+    return isLight
+      ? { bg: "#ffffff", text: "#334155", grid: "#e2e8f0", border: "#cbd5e1" }
+      : { bg: "#020617", text: "#94a3b8", grid: "#1e293b", border: "#334155" };
+  }
 
   function esc(str) {
     return String(str ?? "")
@@ -667,6 +676,8 @@
       )
       .join("");
 
+    state.currentCompareItems = items;
+    state.currentCompareDetails = details;
     renderCompareChart(items, details);
     renderCompareTable(items);
   }
@@ -679,13 +690,14 @@
     }
     container.innerHTML = "";
 
+    const th = getChartTheme();
     const chart = LightweightCharts.createChart(container, {
-      layout: { background: { color: "#020617" }, textColor: "#94a3b8" },
-      grid: { vertLines: { color: "#1e293b" }, horzLines: { color: "#1e293b" } },
+      layout: { background: { color: th.bg }, textColor: th.text },
+      grid: { vertLines: { color: th.grid }, horzLines: { color: th.grid } },
       width: container.clientWidth || 600,
       height: container.clientHeight || 288,
-      timeScale: { borderColor: "#334155" },
-      rightPriceScale: { borderColor: "#334155" },
+      timeScale: { borderColor: th.border },
+      rightPriceScale: { borderColor: th.border },
     });
     state.compareChart = chart;
     observeChartResize(container, chart);
@@ -804,14 +816,15 @@
     const allSeries = state.macro?.series || {};
 
     const hasDualAxis = seriesConfigs.some((c) => c.scale === "left");
+    const th = getChartTheme();
     const chart = LightweightCharts.createChart(container, {
-      layout: { background: { color: "#020617" }, textColor: "#94a3b8" },
-      grid: { vertLines: { color: "#1e293b" }, horzLines: { color: "#1e293b" } },
+      layout: { background: { color: th.bg }, textColor: th.text },
+      grid: { vertLines: { color: th.grid }, horzLines: { color: th.grid } },
       width: container.clientWidth || 500,
       height: container.clientHeight || 256,
-      timeScale: { borderColor: "#334155" },
-      rightPriceScale: { borderColor: "#334155", visible: true },
-      leftPriceScale: { borderColor: "#334155", visible: hasDualAxis },
+      timeScale: { borderColor: th.border },
+      rightPriceScale: { borderColor: th.border, visible: true },
+      leftPriceScale: { borderColor: th.border, visible: hasDualAxis },
     });
     state.macroCharts[containerId] = chart;
     observeChartResize(container, chart);
@@ -851,14 +864,23 @@
     renderMultiLineChart("chartCycle", [{ id: "SOX", color: "#34d399", scale: "left" }, { id: "COPPER_GOLD", color: "#fbbf24", scale: "right" }], d);
   }
 
-  function computeSmaSeries(prices, period) {
+  function computeCalendarMaSeries(prices, tradingDays) {
+    // Calendar-day sliding window (~1.45 cal days per trading day) stays consistent across weekly + daily candles
+    const windowMs = Math.round(tradingDays * 1.45) * 86400 * 1000;
+    const times = prices.map((p) => new Date(p.t).getTime());
     const out = [];
+    let left = 0;
     let sum = 0;
     for (let i = 0; i < prices.length; i++) {
       sum += prices[i].c;
-      if (i >= period) sum -= prices[i - period].c;
-      if (i >= period - 1) {
-        out.push({ time: prices[i].t, value: Number((sum / period).toFixed(2)) });
+      while (left < i && times[i] - times[left] > windowMs) {
+        sum -= prices[left].c;
+        left += 1;
+      }
+      const spanMs = times[i] - times[0];
+      const count = i - left + 1;
+      if (spanMs >= windowMs * 0.85 && count >= 2) {
+        out.push({ time: prices[i].t, value: Number((sum / count).toFixed(2)) });
       }
     }
     return out;
@@ -881,13 +903,14 @@
     const cutoffTime = cutoff.getTime();
     const sliced = prices.filter((p) => new Date(p.t).getTime() >= cutoffTime);
 
+    const th = getChartTheme();
     const chart = LightweightCharts.createChart(container, {
-      layout: { background: { color: "#020617" }, textColor: "#94a3b8" },
-      grid: { vertLines: { color: "#1e293b" }, horzLines: { color: "#1e293b" } },
+      layout: { background: { color: th.bg }, textColor: th.text },
+      grid: { vertLines: { color: th.grid }, horzLines: { color: th.grid } },
       width: container.clientWidth || 600,
       height: container.clientHeight || 320,
-      timeScale: { borderColor: "#334155" },
-      rightPriceScale: { borderColor: "#334155", scaleMargins: { top: 0.08, bottom: 0.25 } },
+      timeScale: { borderColor: th.border },
+      rightPriceScale: { borderColor: th.border, scaleMargins: { top: 0.08, bottom: 0.25 } },
     });
     state.detailChart = chart;
     observeChartResize(container, chart);
@@ -924,7 +947,7 @@
     ];
     for (const mc of maConfigs) {
       if (!$(mc.id)?.checked) continue;
-      const fullMa = computeSmaSeries(prices, mc.period).filter((pt) => new Date(pt.time).getTime() >= cutoffTime);
+      const fullMa = computeCalendarMaSeries(prices, mc.period).filter((pt) => new Date(pt.time).getTime() >= cutoffTime);
       if (fullMa.length) {
         const line = chart.addLineSeries({ color: mc.color, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false });
         line.setData(fullMa);
@@ -1280,7 +1303,11 @@
       btn.classList.add("active", "border-blue-500", "bg-blue-600", "text-white");
       btn.classList.remove("border-slate-700", "text-slate-300");
       state.compareRangeDays = parseInt(btn.dataset.crange, 10);
-      openCompareModal();
+      if (state.currentCompareItems.length) {
+        renderCompareChart(state.currentCompareItems, state.currentCompareDetails);
+      } else {
+        openCompareModal();
+      }
     });
   });
 
@@ -1352,6 +1379,13 @@
   $("btnThemeToggle")?.addEventListener("click", () => {
     const next = document.documentElement.classList.contains("light") ? "dark" : "light";
     applyTheme(next);
+    if (state.view === "macro") renderMacroCharts();
+    if (!$("detailModal").classList.contains("hidden") && state.currentDetailPrices.length) {
+      drawChart(state.currentDetailPrices, state.detailRangeDays);
+    }
+    if (!$("compareModal").classList.contains("hidden") && state.currentCompareItems.length) {
+      renderCompareChart(state.currentCompareItems, state.currentCompareDetails);
+    }
   });
 
   loadInitialData();

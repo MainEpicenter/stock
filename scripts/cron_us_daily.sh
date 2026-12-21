@@ -18,7 +18,7 @@ fi
   echo "=== [$(date '+%Y-%m-%d %H:%M:%S')] 미국 장 마감 자동 업데이트 시작 ==="
   .venv/bin/python -m src.collector.cli sync-us-prices
   .venv/bin/python -m src.collector.cli sync-macro --years 10
-  ./scripts/publish_gh_pages.sh
+  ./scripts/publish_gh_pages.sh US
   find "${PROJECT_DIR}/logs" -name "*.log" -mtime +30 -delete 2>/dev/null || true
   echo "=== [$(date '+%Y-%m-%d %H:%M:%S')] 미국 장 마감 자동 업데이트 종료 ==="
 } >> "${LOG_FILE}" 2>&1

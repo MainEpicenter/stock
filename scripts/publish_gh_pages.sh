@@ -3,13 +3,18 @@ set -euo pipefail
 
 PROJECT_DIR="${HOME}/work/stock"
 DEPLOY_KEY="${HOME}/.secrets/stock_deploy_key"
+COUNTRY_ARG="${1:-}"
 cd "${PROJECT_DIR}"
 
 echo "=== [1/3] 지표 계산 (compute-metrics) ==="
 .venv/bin/python -m src.collector.cli compute-metrics
 
-echo "=== [2/3] GitHub Pages 정적 JSON 생성 (docs/data/) ==="
-.venv/bin/python -m src.collector.cli export-web-data
+echo "=== [2/3] GitHub Pages 정적 JSON 생성 (docs/data/, country=${COUNTRY_ARG:-ALL}) ==="
+if [ -n "${COUNTRY_ARG}" ]; then
+  .venv/bin/python -m src.collector.cli export-web-data --country "${COUNTRY_ARG}"
+else
+  .venv/bin/python -m src.collector.cli export-web-data
+fi
 
 echo "=== [3/3] gh-pages 브랜치 배포 (orphan 단일 커밋) ==="
 TMP_DIR="$(mktemp -d)"

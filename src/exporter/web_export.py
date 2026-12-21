@@ -190,6 +190,7 @@ def _write_json(path: Path, payload: Any) -> None:
 def export_web_data(
     out_dir: Path | None = None,
     include_details: bool = True,
+    detail_country: str | None = None,
 ) -> dict[str, int]:
     """
     Export static JSON datasets into docs/data/ for GitHub Pages hosting.
@@ -328,7 +329,8 @@ def export_web_data(
                 "ps30": int(r["positive_disclosure_30d"] or 0),
             }
             by_country.setdefault(country, []).append(item)
-            stock_id_meta.append((int(r["stock_id"]), r["stock_code"], currency))
+            if not detail_country or country == detail_country.upper():
+                stock_id_meta.append((int(r["stock_id"]), r["stock_code"], currency))
 
         summary: dict[str, Any] = {"generated_at": generated_at, "countries": {}}
         for country_key in ("KR", "US"):
