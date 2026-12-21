@@ -156,6 +156,12 @@ def sync_stock_list(markets: tuple[str, ...] = ("KOSPI", "KOSDAQ")) -> int:
                 """,
                 records,
             )
+            # Safely mark delisted KR stocks inactive only when full KRX listing succeeded
+            if markets == ("KOSPI", "KOSDAQ") and len(records) >= 1500:
+                conn.execute(
+                    "UPDATE stocks SET is_active = 0 WHERE country = 'KR' AND updated_at < ?",
+                    (now,),
+                )
 
         _finish_sync_log(log_id, "success", len(records), f"{len(records)}개 종목 동기화 완료")
         return len(records)

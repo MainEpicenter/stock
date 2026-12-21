@@ -366,8 +366,9 @@
     const newSet = getNewSignalSet();
 
     return list.filter((x) => {
-      if (state.marketFilter && x.mk !== state.marketFilter) return false;
-      if (state.minMcap > 0 && (x.mc === null || x.mc < state.minMcap)) return false;
+      const isWatch = state.preset === "watchlist";
+      if (!isWatch && state.marketFilter && x.mk !== state.marketFilter) return false;
+      if (!isWatch && state.minMcap > 0 && (x.mc === null || x.mc < state.minMcap)) return false;
       if (state.newOnly && newSet.size > 0 && !newSet.has(x.c)) return false;
       if (state.sectorFilter) {
         const sec = x.sec || "기타/미분류";
@@ -603,9 +604,11 @@
     }
     const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
+    const objUrl = URL.createObjectURL(blob);
+    a.href = objUrl;
     a.download = `stocks_${state.country}_${state.preset}_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
+    setTimeout(() => URL.revokeObjectURL(objUrl), 1000);
   }
 
   function toggleCompare(code, checked) {
@@ -1341,9 +1344,11 @@
   $("btnExportWatch").addEventListener("click", () => {
     const blob = new Blob([JSON.stringify(state.watchlist, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
+    const objUrl = URL.createObjectURL(blob);
+    a.href = objUrl;
     a.download = `watchlist_${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
+    setTimeout(() => URL.revokeObjectURL(objUrl), 1000);
   });
   $("inpImportWatch").addEventListener("change", async (e) => {
     const file = e.target.files?.[0];

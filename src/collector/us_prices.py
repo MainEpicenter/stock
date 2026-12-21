@@ -192,6 +192,12 @@ def sync_us_stock_list(universe: str = "sp500_ndx100") -> int:
             """,
             records,
         )
+        # Safely mark delisted US stocks inactive when full NYSE+NASDAQ sync succeeded
+        if universe == "all" and len(records) >= 3000:
+            conn.execute(
+                "UPDATE stocks SET is_active = 0 WHERE country = 'US' AND updated_at < ?",
+                (now,),
+            )
 
     matched_cik = sum(1 for r in records if r[3] is not None)
     print(f"미국 종목 마스터 동기화 완료 ({universe}): {len(records)}개 종목 (SEC CIK 매핑: {matched_cik}개)", flush=True)
@@ -336,7 +342,7 @@ def sync_us_prices(
         try:
             df = yf.download(
                 tickers=sym_list,
-                period="7d",
+                period="14d",
                 interval="1d",
                 auto_adjust=True,
                 group_by="ticker",

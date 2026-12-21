@@ -294,8 +294,10 @@ def fetch_dart_disclosures_raw(
     start_dt = today - timedelta(days=days)
     windows: list[tuple[date, date]] = []
     cur = start_dt
+    # Use single-day partitions for short incremental runs (<=14d) to avoid overlapping key accumulation
+    step_days = 0 if days <= 14 else 89
     while cur <= today:
-        win_end = min(today, cur + timedelta(days=89))
+        win_end = min(today, cur + timedelta(days=step_days))
         windows.append((cur, win_end))
         cur = win_end + timedelta(days=1)
 
