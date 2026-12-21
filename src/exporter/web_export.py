@@ -231,6 +231,38 @@ def export_web_data(
             """
         ).fetchall()
 
+        # Preload latest OCF and turnaround (prev_op <= 0 and latest_op > 0) for all stocks
+        annual_fin_by_code: dict[str, dict[int, dict[str, Any]]] = {}
+        for fr in conn.execute(
+            """
+            SELECT stock_code, bsns_year, fs_div, operating_profit, operating_cash_flow
+            FROM financials
+            WHERE reprt_code = '11011'
+            ORDER BY stock_code, bsns_year ASC
+            """
+        ).fetchall():
+            code_k = fr["stock_code"]
+            y_k = int(fr["bsns_year"])
+            y_map = annual_fin_by_code.setdefault(code_k, {})
+            if y_k not in y_map or (y_map[y_k]["fs_div"] != "CFS" and fr["fs_div"] == "CFS"):
+                y_map[y_k] = dict(fr)
+
+        ocf_turn_map: dict[str, tuple[int | None, int]] = {}
+        for code_k, y_map in annual_fin_by_code.items():
+            ys = sorted(y_map.keys())
+            if not ys:
+                continue
+            lat_f = y_map[ys[-1]]
+            lat_ocf = lat_f.get("operating_cash_flow")
+            turn = 0
+            if len(ys) >= 2:
+                prev_f = y_map[ys[-2]]
+                lat_op = lat_f.get("operating_profit")
+                prev_op = prev_f.get("operating_profit")
+                if lat_op is not None and prev_op is not None and lat_op > 0 and prev_op <= 0:
+                    turn = 1
+            ocf_turn_map[code_k] = (lat_ocf, turn)
+
         by_country: dict[str, list[dict[str, Any]]] = {"KR": [], "US": []}
         stock_id_meta: list[tuple[int, str, str]] = []
 
@@ -239,6 +271,7 @@ def export_web_data(
             currency = r["currency"] or "KRW"
             div = 100.0 if currency == "USD" else 1.0
             price_val = round(r["close"] / div, 2) if r["close"] is not None else None
+            lat_ocf, is_turn = ocf_turn_map.get(r["stock_code"], (None, 0))
 
             item = {
                 "c": r["stock_code"],
@@ -288,6 +321,8 @@ def export_web_data(
                 "rs": r["rs_rating"],
                 "bb": r["bb_pct_b"],
                 "spd": r["sector_per_discount"],
+                "ocf": lat_ocf,
+                "turn": is_turn,
                 "rk30": int(r["risk_disclosure_30d"] or 0),
                 "rk90": int(r["risk_disclosure_90d"] or 0),
                 "ps30": int(r["positive_disclosure_30d"] or 0),
@@ -379,6 +414,93 @@ def export_web_data(
                 "sectors": sectors,
             }
 
+        # Compute preset signal sets and diff against previous snapshot for NEW badges
+        prev_sig_path = target_dir / "prev_signals.json"
+        prev_signals: dict[str, Any] = {}
+        if prev_sig_path.exists():
+            try:
+                prev_signals = json.loads(prev_sig_path.read_text(encoding="utf-8"))
+            except Exception:
+                prev_signals = {}
+
+        cur_signals: dict[str, Any] = {}
+        for country_key in ("KR", "US"):
+            items = by_country.get(country_key, [])
+            as_of = summary["countries"][country_key]["as_of_date"]
+            sig_growth = sorted(
+                x["c"]
+                for x in items
+                if x["fin"] == 0
+                and x["imp"] == 0
+                and x["rk30"] == 0
+                and x["roe"] is not None
+                and x["roe"] >= 12
+                and x["rc3"] is not None
+                and x["rc3"] >= 10
+                and x["oc3"] is not None
+                and x["oc3"] >= 15
+                and (x["dr"] is None or x["dr"] <= 150)
+                and x["cpy"] >= 3
+            )
+            sig_fallen = sorted(
+                x["c"]
+                for x in items
+                if x["fin"] == 0
+                and x["imp"] == 0
+                and x["rk90"] == 0
+                and x["mdd"] is not None
+                and x["mdd"] <= -25
+                and x["roe"] is not None
+                and x["roe"] >= 8
+                and x["cpy"] >= 3
+                and (x["cr"] is None or x["cr"] >= 100)
+            )
+            sig_value = sorted(
+                x["c"]
+                for x in items
+                if x["fin"] == 0
+                and x["imp"] == 0
+                and x["rk90"] == 0
+                and x["pbrp"] is not None
+                and x["pbrp"] <= 25
+                and x["roe5"] is not None
+                and x["roe5"] >= 10
+                and x["cpy"] >= 4
+            )
+            sig_turn = sorted(
+                x["c"]
+                for x in items
+                if x["fin"] == 0 and x["imp"] == 0 and x["rk90"] == 0 and x["turn"] == 1
+            )
+
+            cur_sets = {
+                "growth": sig_growth,
+                "fallen_quality": sig_fallen,
+                "undervalued_band": sig_value,
+                "turnaround": sig_turn,
+            }
+            prev_c = prev_signals.get(country_key, {})
+            prev_date = prev_c.get("as_of_date")
+            if prev_date and prev_date != as_of:
+                # Date advanced: compute freshly entered tickers!
+                new_map = {
+                    k: sorted(set(v) - set(prev_c.get("sets", {}).get(k, [])))
+                    for k, v in cur_sets.items()
+                }
+            elif prev_date == as_of:
+                # Same trading date re-export: preserve today's NEW list
+                new_map = prev_c.get("new", {k: [] for k in cur_sets})
+            else:
+                new_map = {k: [] for k in cur_sets}
+
+            summary["countries"][country_key]["new_signals"] = new_map
+            cur_signals[country_key] = {
+                "as_of_date": as_of,
+                "sets": cur_sets,
+                "new": new_map,
+            }
+
+        _write_json(prev_sig_path, cur_signals)
         _write_json(target_dir / "summary.json", summary)
         _write_json(target_dir / "stocks_kr.json", by_country.get("KR", []))
         _write_json(target_dir / "stocks_us.json", by_country.get("US", []))
