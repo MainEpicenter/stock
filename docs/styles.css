@@ -101,19 +101,34 @@ html.light .text-sky-400 { color: #0284c7 !important; }
 html.light .text-rose-400 { color: #dc2626 !important; }
 html.light .text-purple-400 { color: #7e22ce !important; }
 html.light .text-blue-200,
-html.light .text-blue-300 { color: #1d4ed8 !important; }
+html.light .text-blue-300,
+html.light .text-blue-400 { color: #1d4ed8 !important; }
 
 html.light .bg-slate-800 { background-color: #e2e8f0 !important; }
 html.light .bg-slate-900,
 html.light .bg-slate-900\/95,
 html.light .bg-slate-950,
 html.light .bg-slate-950\/60,
-html.light .bg-slate-950\/70 {
+html.light .bg-slate-950\/70,
+html.light .bg-slate-950\/95 {
   background-color: var(--bg-card-elevated) !important;
 }
+html.light .border-slate-600,
 html.light .border-slate-700,
-html.light .border-slate-800 {
+html.light .border-slate-800,
+html.light .border-slate-800\/80 {
   border-color: var(--border-card) !important;
+}
+html.light .divide-slate-800\/70 > :not([hidden]) ~ :not([hidden]),
+html.light .divide-slate-800\/80 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #e2e8f0 !important;
+}
+html.light .hover\:bg-slate-800:hover {
+  background-color: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+html.light .hover\:text-white:hover {
+  color: #0f172a !important;
 }
 html.light input,
 html.light select {
@@ -124,8 +139,10 @@ html.light select {
 
 /* Keep crisp white text on ALL primary blue / active buttons in Light Mode */
 html.light .bg-blue-600,
+html.light .bg-blue-600:hover,
 html.light .tab-btn.active,
 html.light .view-btn.active,
+html.light .view-btn.active:hover,
 html.light .country-btn.active,
 html.light .range-btn.active,
 html.light .mrange-btn.active,

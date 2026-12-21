@@ -984,6 +984,10 @@
     let linePts = [];
     let labels = "";
 
+    const isLight = document.documentElement.classList.contains("light");
+    const roeColor = isLight ? "#d97706" : "#fbbf24";
+    const labelColor = isLight ? "#475569" : "#94a3b8";
+
     fins.forEach((f, idx) => {
       const cx = padL + idx * step + step / 2;
       const revH = f.rev && f.rev > 0 ? (f.rev / maxRev) * chartH : 0;
@@ -996,15 +1000,15 @@
         const yRoe = padT + chartH - ((f.roe - minRoe) / Math.max(1, maxRoe - minRoe)) * chartH;
         linePts.push([cx, yRoe, f.roe]);
       }
-      labels += `<text x="${cx}" y="${h - 8}" text-anchor="middle" fill="#94a3b8" font-size="10">${f.y}</text>`;
+      labels += `<text x="${cx}" y="${h - 8}" text-anchor="middle" fill="${labelColor}" font-size="10">${f.y}</text>`;
     });
 
     const poly =
       linePts.length > 1
-        ? `<polyline fill="none" stroke="#fbbf24" stroke-width="2" points="${linePts.map((p) => `${p[0]},${p[1]}`).join(" ")}" />`
+        ? `<polyline fill="none" stroke="${roeColor}" stroke-width="2" points="${linePts.map((p) => `${p[0]},${p[1]}`).join(" ")}" />`
         : "";
     const dots = linePts
-      .map(([x, y, val]) => `<circle cx="${x}" cy="${y}" r="3" fill="#fbbf24"><title>ROE: ${fmtNum(val, 1)}%</title></circle>`)
+      .map(([x, y, val]) => `<circle cx="${x}" cy="${y}" r="3" fill="${roeColor}"><title>ROE: ${fmtNum(val, 1)}%</title></circle>`)
       .join("");
 
     el.innerHTML = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" class="mx-auto">${bars}${poly}${dots}${labels}</svg>`;
