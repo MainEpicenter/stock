@@ -135,6 +135,36 @@
 
   function renderMacroPulse() {
     const cards = state.macro?.cards || {};
+
+    // Top 5 Stock Market Indices Bar
+    const idxDefs = [
+      { id: "KOSPI", label: "🇰🇷 KOSPI" },
+      { id: "KOSDAQ", label: "🇰🇷 KOSDAQ" },
+      { id: "SP500", label: "🇺🇸 S&P 500" },
+      { id: "NASDAQ", label: "🇺🇸 NASDAQ" },
+      { id: "DOW", label: "🇺🇸 다우존스" },
+    ];
+    const idxGrid = $("indexPulseGrid");
+    if (idxGrid) {
+      idxGrid.innerHTML = idxDefs
+        .map((d) => {
+          const c = cards[d.id];
+          return `
+            <div class="glass-card cursor-pointer px-3.5 py-2.5 hover:border-blue-500/60" data-goto-macro="1">
+              <div class="flex items-center justify-between text-[11px] text-slate-400">
+                <span class="font-semibold text-slate-300">${d.label}</span>
+                <span>${c ? esc(c.date) : "-"}</span>
+              </div>
+              <div class="mt-1 flex items-baseline justify-between gap-2">
+                <span class="text-base font-bold text-white">${c ? fmtNum(c.value, 2) : "-"}</span>
+                <span class="text-xs font-semibold">${pctHtml(c?.pct_1d)}</span>
+              </div>
+              <div class="mt-0.5 text-[10px] text-slate-400">1개월 ${pctHtml(c?.pct_1m)}</div>
+            </div>`;
+        })
+        .join("");
+    }
+
     const fg = cards.CNN_FEAR_GREED;
     const vix = cards.VIX;
     const fx = cards.USD_KRW;
@@ -523,6 +553,22 @@
 
   function renderMacroCharts() {
     const d = state.macroRangeDays;
+    renderMultiLineChart(
+      "chartKrIndex",
+      [
+        { id: "KOSPI", color: "#fb7185", scale: "left" },
+        { id: "KOSDAQ", color: "#38bdf8", scale: "right" },
+      ],
+      d
+    );
+    renderMultiLineChart(
+      "chartUsIndex",
+      [
+        { id: "SP500", color: "#34d399", scale: "left" },
+        { id: "NASDAQ", color: "#fbbf24", scale: "right" },
+      ],
+      d
+    );
     renderMultiLineChart(
       "chartUsRates",
       [

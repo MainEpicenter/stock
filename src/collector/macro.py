@@ -12,6 +12,11 @@ from src.db.connection import db_session
 
 # All free, zero-API-key daily series via FinanceDataReader
 MARKET_SERIES: dict[str, list[str]] = {
+    "KOSPI": ["^KS11", "KS11"],          # KOSPI Index
+    "KOSDAQ": ["^KQ11", "KQ11"],         # KOSDAQ Index
+    "SP500": ["^GSPC"],                  # S&P 500 Index
+    "NASDAQ": ["^IXIC"],                 # NASDAQ Composite Index
+    "DOW": ["^DJI"],                     # Dow Jones Industrial Average
     "US_10Y": ["^TNX", "US10YT=RR"],     # US 10-Year Treasury Yield (%, 10y full history)
     "US_2Y": ["US2YT=RR", "^FVX"],       # US 2-Year Treasury Yield (%)
     "US_FED_RATE": ["^IRX"],             # US 13-Week T-Bill (tracks Fed Funds Rate)

@@ -117,6 +117,8 @@ def _macro_card_stats(points: list[tuple[str, float]]) -> dict[str, Any] | None:
         "value": round(lat_v, 2),
         "chg_1d": round(lat_v - prev_1d, 2) if prev_1d is not None else None,
         "chg_1m": round(lat_v - prev_1m, 2) if prev_1m is not None else None,
+        "pct_1d": round(((lat_v - prev_1d) / prev_1d) * 100.0, 2) if (prev_1d and prev_1d != 0) else None,
+        "pct_1m": round(((lat_v - prev_1m) / prev_1m) * 100.0, 2) if (prev_1m and prev_1m != 0) else None,
     }
 
 
