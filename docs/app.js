@@ -1134,6 +1134,7 @@
     state.view = viewName;
     document.querySelectorAll(".view-btn").forEach((b) => {
       const active = b.dataset.view === viewName;
+      b.classList.toggle("active", active);
       b.classList.toggle("bg-blue-600", active);
       b.classList.toggle("text-white", active);
       b.classList.toggle("text-slate-300", !active);

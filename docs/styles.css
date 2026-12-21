@@ -86,13 +86,26 @@ html.light .glass-card {
 .accent-left-rate { border-left: 3px solid #fbbf24; }
 .accent-left-semi { border-left: 3px solid #34d399; }
 
-/* Light mode text/input overrides */
+/* Light mode text/input/contrast overrides */
 html.light .text-white { color: #0f172a !important; }
-html.light .text-slate-100 { color: #1e293b !important; }
-html.light .text-slate-200 { color: #334155 !important; }
-html.light .text-slate-300 { color: #475569 !important; }
-html.light .text-slate-400 { color: #64748b !important; }
+html.light .text-slate-100 { color: #0f172a !important; }
+html.light .text-slate-200 { color: #1e293b !important; }
+html.light .text-slate-300 { color: #334155 !important; }
+html.light .text-slate-400 { color: #475569 !important; }
+html.light .text-slate-500 { color: #64748b !important; }
+html.light .text-amber-300,
+html.light .text-amber-400 { color: #b45309 !important; }
+html.light .text-emerald-300,
+html.light .text-emerald-400 { color: #047857 !important; }
+html.light .text-sky-400 { color: #0284c7 !important; }
+html.light .text-rose-400 { color: #dc2626 !important; }
+html.light .text-purple-400 { color: #7e22ce !important; }
+html.light .text-blue-200,
+html.light .text-blue-300 { color: #1d4ed8 !important; }
+
+html.light .bg-slate-800 { background-color: #e2e8f0 !important; }
 html.light .bg-slate-900,
+html.light .bg-slate-900\/95,
 html.light .bg-slate-950,
 html.light .bg-slate-950\/60,
 html.light .bg-slate-950\/70 {
@@ -108,12 +121,28 @@ html.light select {
   color: #0f172a !important;
   border-color: #cbd5e1 !important;
 }
+
+/* Keep crisp white text on ALL primary blue / active buttons in Light Mode */
+html.light .bg-blue-600,
 html.light .tab-btn.active,
 html.light .view-btn.active,
+html.light .country-btn.active,
 html.light .range-btn.active,
 html.light .mrange-btn.active,
 html.light .crange-btn.active {
+  background-color: #2563eb !important;
   color: #ffffff !important;
+}
+html.light .tab-btn.active *,
+html.light .view-btn.active *,
+html.light .country-btn.active *,
+html.light .bg-blue-600 * {
+  color: #ffffff !important;
+}
+html.light #btnThemeToggle {
+  background-color: #e2e8f0 !important;
+  color: #0f172a !important;
+  border-color: #94a3b8 !important;
 }
 
 /* Tabs & buttons */
