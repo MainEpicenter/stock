@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KR/US 10년 주식·재무·매크로 상황실</title>
+  <title>StockPulse — 한·미 주식 · 재무 분석</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
   <link rel="stylesheet" href="./styles.css" />
@@ -13,12 +13,18 @@
   <header class="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
     <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
       <div class="flex items-center gap-3">
-        <div class="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 font-bold text-white shadow">
-          S
+        <div class="logo-badge flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-md shadow-blue-500/25">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 17 8.5 11.5 13 15 21 7"></polyline>
+            <polyline points="16 7 21 7 21 12"></polyline>
+          </svg>
         </div>
         <div>
-          <h1 class="text-base font-bold tracking-tight text-white">KR/US 10년 주식·재무·매크로 상황실</h1>
-          <p id="metaUpdated" class="text-xs text-slate-400">데이터 불러오는 중...</p>
+          <div class="flex items-baseline gap-2">
+            <h1 class="text-base font-extrabold tracking-tight text-white">StockPulse</h1>
+            <span class="hidden text-xs font-medium text-slate-400 sm:inline">한·미 주식 · 재무 분석</span>
+          </div>
+          <p id="metaUpdated" class="text-[11px] text-slate-400">데이터 불러오는 중...</p>
         </div>
       </div>
 
@@ -59,24 +65,52 @@
   </header>
 
   <main class="mx-auto max-w-7xl space-y-5 px-4 py-5">
-    <!-- Market Pulse (Collapsible) -->
+    <!-- Market Pulse: 3 Independently Collapsible Blocks -->
     <section class="space-y-3">
-      <div class="flex items-center justify-between">
-        <div class="section-label !mb-0"><span class="inline-block h-2 w-2 rounded-full bg-rose-400"></span>시장 온도계 (주가지수 · 공포 · 금리 · 내부 체력)</div>
-        <button id="btnTogglePulse" class="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-slate-300 hover:bg-slate-800">
-          온도계 접기 ▲
+      <!-- Block 1: Major Stock Indices -->
+      <div class="space-y-2">
+        <button type="button" class="section-toggle-bar" data-collapse-key="idx">
+          <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="flex items-center gap-1.5 text-xs font-bold text-slate-200">
+              <span class="inline-block h-2 w-2 rounded-full bg-rose-400"></span>주요 주가지수
+            </span>
+            <span id="sumIdx" class="tnum hidden truncate text-xs text-slate-400"></span>
+          </div>
+          <span class="collapse-arrow shrink-0 text-[11px] font-semibold text-slate-400" data-arrow-key="idx">접기 ▲</span>
         </button>
+        <div id="secBody_idx">
+          <div id="indexPulseGrid" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"></div>
+        </div>
       </div>
-      <div id="pulseCollapsible" class="space-y-4">
-        <div id="indexPulseGrid" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"></div>
 
-        <div>
-          <div class="section-label"><span class="inline-block h-2 w-2 rounded-full bg-amber-400"></span>글로벌 공포 · 환율 · 금리 온도계</div>
+      <!-- Block 2: Global Macro / Fear / FX / Rates -->
+      <div class="space-y-2">
+        <button type="button" class="section-toggle-bar" data-collapse-key="macro">
+          <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="flex items-center gap-1.5 text-xs font-bold text-slate-200">
+              <span class="inline-block h-2 w-2 rounded-full bg-amber-400"></span>글로벌 공포 · 환율 · 금리
+            </span>
+            <span id="sumMacro" class="tnum hidden truncate text-xs text-slate-400"></span>
+          </div>
+          <span class="collapse-arrow shrink-0 text-[11px] font-semibold text-slate-400" data-arrow-key="macro">접기 ▲</span>
+        </button>
+        <div id="secBody_macro">
           <div id="macroPulseGrid" class="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-8"></div>
         </div>
+      </div>
 
-        <div>
-          <div class="section-label"><span class="inline-block h-2 w-2 rounded-full bg-sky-400"></span>선택 시장 내부 체력 (ADR · 이평선 · 밸류에이션)</div>
+      <!-- Block 3: Local Market Internals -->
+      <div class="space-y-2">
+        <button type="button" class="section-toggle-bar" data-collapse-key="internal">
+          <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="flex items-center gap-1.5 text-xs font-bold text-slate-200">
+              <span class="inline-block h-2 w-2 rounded-full bg-sky-400"></span>시장 내부 체력 (ADR · 이평선 · 밸류)
+            </span>
+            <span id="sumInternal" class="tnum hidden truncate text-xs text-slate-400"></span>
+          </div>
+          <span class="collapse-arrow shrink-0 text-[11px] font-semibold text-slate-400" data-arrow-key="internal">접기 ▲</span>
+        </button>
+        <div id="secBody_internal">
           <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div class="glass-card p-3.5">
           <div class="text-[11px] text-slate-400">기준일 / 분석 종목</div>
@@ -103,8 +137,8 @@
           <div id="statMedVal" class="mt-0.5 text-base font-bold text-white">-</div>
           <div id="statAvgRet" class="text-[11px] text-slate-400">-</div>
         </div>
-      </div>
-      </div>
+          </div>
+        </div>
       </div>
     </section>
 

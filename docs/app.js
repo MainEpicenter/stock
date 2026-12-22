@@ -276,6 +276,18 @@
         .join("");
     }
 
+    // Inline summary for collapsed Major Indices bar
+    const sumIdx = $("sumIdx");
+    if (sumIdx) {
+      const parts = ["KOSPI", "KOSDAQ", "SP500", "NASDAQ"]
+        .filter((k) => cards[k])
+        .map((k) => {
+          const label = k === "SP500" ? "S&P500" : k;
+          return `${label} <strong class="text-slate-200">${fmtNum(cards[k].value, 0)}</strong> (${pctHtml(cards[k].pct_1d)})`;
+        });
+      sumIdx.innerHTML = parts.join(" · ");
+    }
+
     const fg = cards.CNN_FEAR_GREED;
     const vix = cards.VIX;
     const fx = cards.USD_KRW;
@@ -338,6 +350,17 @@
     document.querySelectorAll("[data-goto-macro]").forEach((el) => {
       el.addEventListener("click", () => switchView("macro"));
     });
+
+    // Inline summary for collapsed Global Macro bar
+    const sumMacro = $("sumMacro");
+    if (sumMacro) {
+      const mParts = [];
+      if (fg) mParts.push(`공포·탐욕 <strong class="text-slate-200">${fmtNum(fg.value, 0)}</strong>(${fgLabel})`);
+      if (vix) mParts.push(`VIX <strong class="text-slate-200">${fmtNum(vix.value, 1)}</strong>`);
+      if (fx) mParts.push(`원/달러 <strong class="text-slate-200">${fmtNum(fx.value, 0)}원</strong>`);
+      if (us10) mParts.push(`미10Y <strong class="text-slate-200">${fmtNum(us10.value, 2)}%</strong>`);
+      sumMacro.innerHTML = mParts.join(" · ");
+    }
   }
 
   function renderOverview() {
@@ -368,6 +391,12 @@
     $("statHighLow").textContent = `52주 신고가근접 ${info.new_high_52w || 0}개 · 급락(-40%↓) ${info.deep_mdd_52w || 0}개`;
     $("statMedVal").textContent = `PBR ${fmtNum(info.median_pbr, 2)}배 / PER ${fmtNum(info.median_per, 1)}배`;
     $("statAvgRet").innerHTML = `평균 1일 ${pctHtml(info.avg_1d)} · 1개월 ${pctHtml(info.avg_1m)}`;
+
+    // Inline summary for collapsed Market Internals bar
+    const sumInt = $("sumInternal");
+    if (sumInt) {
+      sumInt.innerHTML = `${state.country === "KR" ? "한국" : "미국"} ADR <strong class="text-slate-200">${adr != null ? adr + "%" : "-"}</strong> · 60일선 위 <strong class="text-slate-200">${fmtNum(info.above_ma60_pct, 1)}%</strong> · 중앙PBR <strong class="text-slate-200">${fmtNum(info.median_pbr, 2)}배</strong>`;
+    }
   }
 
   function getNewSignalSet() {
@@ -1426,18 +1455,29 @@
   $("mPrevStock")?.addEventListener("click", () => navigateModal(-1));
   $("mNextStock")?.addEventListener("click", () => navigateModal(1));
 
-  // Pulse section collapse toggle (persisted)
-  function applyPulseCollapsed(collapsed) {
-    $("pulseCollapsible")?.classList.toggle("hidden", collapsed);
-    if ($("btnTogglePulse")) {
-      $("btnTogglePulse").textContent = collapsed ? "온도계 펼치기 ▼" : "온도계 접기 ▲";
-    }
-    localStorage.setItem("stock_analyzer_pulse_collapsed", collapsed ? "1" : "0");
+  // Independent collapse/expand toggles for the 3 top Market Pulse blocks
+  const COLLAPSE_KEY = "stock_pulse_collapsed_v1";
+  const collapsedState = loadJsonStorage(COLLAPSE_KEY, { idx: false, macro: false, internal: false });
+  const sumIdMap = { idx: "sumIdx", macro: "sumMacro", internal: "sumInternal" };
+
+  function renderCollapseState(key) {
+    const isCollapsed = Boolean(collapsedState[key]);
+    $(`secBody_${key}`)?.classList.toggle("hidden", isCollapsed);
+    const arrow = document.querySelector(`[data-arrow-key="${key}"]`);
+    if (arrow) arrow.textContent = isCollapsed ? "펼치기 ▼" : "접기 ▲";
+    const sumEl = $(sumIdMap[key]);
+    if (sumEl) sumEl.classList.toggle("hidden", !isCollapsed);
   }
-  applyPulseCollapsed(localStorage.getItem("stock_analyzer_pulse_collapsed") === "1");
-  $("btnTogglePulse")?.addEventListener("click", () => {
-    const isHidden = $("pulseCollapsible").classList.contains("hidden");
-    applyPulseCollapsed(!isHidden);
+
+  ["idx", "macro", "internal"].forEach((k) => renderCollapseState(k));
+
+  document.querySelectorAll("[data-collapse-key]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.collapseKey;
+      collapsedState[key] = !collapsedState[key];
+      localStorage.setItem(COLLAPSE_KEY, JSON.stringify(collapsedState));
+      renderCollapseState(key);
+    });
   });
 
   $("mClose").addEventListener("click", closeModal);

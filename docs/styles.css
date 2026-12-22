@@ -76,6 +76,24 @@ html.light .glass-card {
   margin-bottom: 0.45rem;
 }
 
+.section-toggle-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.45rem 0.75rem;
+  border-radius: 0.65rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+  text-align: left;
+}
+.section-toggle-bar:hover {
+  border-color: #3b82f6;
+}
+
 /* Accent top/left bars for visual separation */
 .accent-top-up { border-top: 3px solid var(--pos-color); }
 .accent-top-down { border-top: 3px solid var(--neg-color); }
@@ -150,6 +168,8 @@ html.light .crange-btn.active {
   background-color: #2563eb !important;
   color: #ffffff !important;
 }
+html.light .logo-badge,
+html.light .logo-badge svg,
 html.light .tab-btn.active *,
 html.light .view-btn.active *,
 html.light .country-btn.active *,
