@@ -210,7 +210,8 @@ def export_web_data(
     details_dir = target_dir / "details"
     target_dir.mkdir(parents=True, exist_ok=True)
 
-    generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    kst = timezone(timedelta(hours=9))
+    generated_at = datetime.now(kst).strftime("%Y-%m-%d %H:%M KST")
 
     with db_session() as conn:
         _export_macro_json(conn, target_dir, generated_at)

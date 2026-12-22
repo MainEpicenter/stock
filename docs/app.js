@@ -200,7 +200,25 @@
         state.macro = await macroRes.json();
       }
 
-      $("metaUpdated").textContent = `마지막 갱신: ${state.summary.generated_at}`;
+      function formatUpdatedKst(raw) {
+        if (!raw) return "-";
+        const m = String(raw).match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}) UTC$/);
+        if (m) {
+          const dt = new Date(`${m[1]}T${m[2]}:00Z`);
+          if (!Number.isNaN(dt.getTime())) {
+            const kst = new Date(dt.getTime() + 9 * 3600 * 1000);
+            const y = kst.getUTCFullYear();
+            const mo = String(kst.getUTCMonth() + 1).padStart(2, "0");
+            const da = String(kst.getUTCDate()).padStart(2, "0");
+            const hh = String(kst.getUTCHours()).padStart(2, "0");
+            const mm = String(kst.getUTCMinutes()).padStart(2, "0");
+            return `${y}-${mo}-${da} ${hh}:${mm} KST`;
+          }
+        }
+        return raw;
+      }
+
+      $("metaUpdated").textContent = `마지막 갱신: ${formatUpdatedKst(state.summary.generated_at)}`;
       renderMacroPulse();
       renderOverview();
       renderTable();
