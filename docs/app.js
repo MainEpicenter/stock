@@ -336,7 +336,7 @@
     $("macroPulseGrid").innerHTML = defs
       .map(
         (d) => `
-        <div class="glass-card ${d.acc} tnum cursor-pointer p-3 hover:border-blue-400" data-goto-macro="1" title="${esc(d.tip)}">
+        <div class="glass-card ${d.acc} tnum cursor-pointer p-3 hover:border-blue-400" data-goto-macro="1" data-tip-title="${esc(d.title)}" data-tip-body="${esc(d.tip)}">
           <div class="flex items-center justify-between gap-1">
             <span class="truncate text-[11px] font-semibold text-slate-300">${d.title}</span>
             <span class="${d.cls} shrink-0 rounded px-1.5 py-0.5 text-[10px]">${d.badge}</span>
@@ -1513,6 +1513,53 @@
       renderCompareChart(state.currentCompareItems, state.currentCompareDetails);
     }
   });
+
+  // Instant custom popover tooltip (delegated so dynamically rendered elements work too)
+  (function initCustomTooltips() {
+    const tipEl = $("customTooltip");
+    if (!tipEl) return;
+
+    function showTip(target) {
+      const title = target.dataset.tipTitle || "";
+      const body = target.dataset.tipBody || "";
+      if (!title && !body) return;
+
+      tipEl.innerHTML = `${title ? `<div class="tip-title">${esc(title)}</div>` : ""}<div>${esc(body).replace(/\n/g, "<br>")}</div>`;
+      tipEl.classList.add("show");
+
+      const rect = target.getBoundingClientRect();
+      const tipRect = tipEl.getBoundingClientRect();
+      let left = rect.left + rect.width / 2 - tipRect.width / 2;
+      left = Math.max(10, Math.min(left, window.innerWidth - tipRect.width - 10));
+      let top = rect.top - tipRect.height - 10;
+      if (top < 10) top = rect.bottom + 10;
+      tipEl.style.left = `${left}px`;
+      tipEl.style.top = `${top}px`;
+    }
+
+    function hideTip() {
+      tipEl.classList.remove("show");
+    }
+
+    document.addEventListener("mouseover", (e) => {
+      const target = e.target.closest("[data-tip-body]");
+      if (target) showTip(target);
+    });
+    document.addEventListener("mouseout", (e) => {
+      const target = e.target.closest("[data-tip-body]");
+      if (target && !target.contains(e.relatedTarget)) hideTip();
+    });
+    document.addEventListener("click", (e) => {
+      const dot = e.target.closest(".info-dot[data-tip-body]");
+      if (dot) {
+        e.stopPropagation();
+        showTip(dot);
+      } else {
+        hideTip();
+      }
+    });
+    window.addEventListener("scroll", hideTip, true);
+  })();
 
   loadInitialData();
 })();

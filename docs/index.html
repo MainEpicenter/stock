@@ -117,9 +117,9 @@
           <div id="statAsOf" class="mt-0.5 text-base font-bold text-white">-</div>
           <div id="statCount" class="text-[11px] text-slate-400">-</div>
         </div>
-        <div class="glass-card p-3.5" title="20일 ADR = 최근 20거래일 일별 상승종목 합 ÷ 하락종목 합 × 100 (75% 이하 과매도 / 120% 이상 과열)">
+        <div class="glass-card p-3.5" data-tip-title="20일 ADR (등락비율)" data-tip-body="최근 20거래일 일별 상승종목 합 ÷ 하락종목 합 × 100&#10;• 75% 이하: 시장 과매도 (분할매수 구간)&#10;• 120% 이상: 단기 과열 (추격매수 주의)">
           <div class="flex items-center justify-between text-[11px] text-slate-400">
-            <span>시장 폭 &amp; 20일 ADR <span class="cursor-help text-slate-500">?</span></span>
+            <span>시장 폭 &amp; 20일 ADR <span class="info-dot">i</span></span>
             <span id="statAdrBadge" class="rounded px-1.5 py-0.5 text-[10px]">-</span>
           </div>
           <div id="statBreadth" class="mt-0.5 text-base font-bold text-white">-</div>
@@ -127,13 +127,13 @@
             <div id="breadthBar" class="h-full bg-red-400" style="width: 50%"></div>
           </div>
         </div>
-        <div class="glass-card p-3.5" title="60일 이평선 위 종목 비율이 20% 이하로 떨어지면 시장 전체 과매도(분할매수 구간) 신호">
-          <div class="text-[11px] text-slate-400">60일선 위 비율 / 과매도(RSI≤30) <span class="cursor-help text-slate-500">?</span></div>
+        <div class="glass-card p-3.5" data-tip-title="60일선 위 비율 &amp; 과매도 비율" data-tip-body="60일 이평선 위 종목 비율이 20% 이하로 떨어지면 시장 전체 패닉·과매도(역발상 분할매수) 신호입니다.">
+          <div class="text-[11px] text-slate-400">60일선 위 비율 / 과매도(RSI≤30) <span class="info-dot">i</span></div>
           <div id="statInternals" class="mt-0.5 text-base font-bold text-white">-</div>
           <div id="statHighLow" class="text-[11px] text-slate-400">-</div>
         </div>
-        <div class="glass-card p-3.5" title="시장 전체 종목의 중앙값 PBR/PER로 시장 전체의 고평가·저평가 온도를 파악">
-          <div class="text-[11px] text-slate-400">시장 중앙값 PBR / PER <span class="cursor-help text-slate-500">?</span></div>
+        <div class="glass-card p-3.5" data-tip-title="시장 중앙값 PBR / PER" data-tip-body="전체 상장사의 중앙값 밸류에이션으로, 개별 종목이 아닌 시장 전체의 저평가·고평가 온도를 확인합니다.">
+          <div class="text-[11px] text-slate-400">시장 중앙값 PBR / PER <span class="info-dot">i</span></div>
           <div id="statMedVal" class="mt-0.5 text-base font-bold text-white">-</div>
           <div id="statAvgRet" class="text-[11px] text-slate-400">-</div>
         </div>
@@ -249,15 +249,15 @@
               <th class="sortable py-3 px-2.5 text-right" data-sort="r1d">1일%</th>
               <th class="sortable py-3 px-2.5 text-right" data-sort="r1m">1개월%</th>
               <th class="sortable py-3 px-2.5 text-right" data-sort="mdd">52주MDD</th>
-              <th class="sortable py-3 px-2.5 text-right" data-sort="rs" title="상대강도(0~99): 최근 3·6·12개월 수익률의 시장 내 백분위. 80 이상이면 강한 주도주">RS <span class="text-slate-500">?</span></th>
-              <th class="sortable py-3 px-2.5 text-right" data-sort="rsi" title="14일 RSI: 30 이하면 단기 과매도, 70 이상이면 과매수">RSI <span class="text-slate-500">?</span></th>
-              <th class="sortable py-3 px-2.5 text-right" data-sort="bb" title="볼린저밴드 %B: 0% 이하면 20일 하단밴드(-2σ) 이탈 극도 과매도">%B <span class="text-slate-500">?</span></th>
+              <th class="sortable py-3 px-2.5 text-right" data-sort="rs">RS<span class="info-dot" data-tip-title="RS (상대강도 · 0~99)" data-tip-body="최근 3·6·12개월 수익률을 시장 전체 종목 중 백분위로 환산한 점수&#10;• 80 이상: 시장보다 강한 주도주&#10;• 20 이하: 상대적 약세 (급락 역발상 후보)">i</span></th>
+              <th class="sortable py-3 px-2.5 text-right" data-sort="rsi">RSI<span class="info-dot" data-tip-title="RSI (14일 상대강도지수)" data-tip-body="최근 14거래일 상승·하락 강도 비율&#10;• 30 이하: 단기 과매도 (반등 주시)&#10;• 70 이상: 단기 과매수">i</span></th>
+              <th class="sortable py-3 px-2.5 text-right" data-sort="bb">%B<span class="info-dot" data-tip-title="볼린저밴드 %B" data-tip-body="20일 이평선 ±2σ 밴드 내 현재 주가 위치&#10;• 0% 이하: 하단밴드 이탈 극도 과매도&#10;• 100% 이상: 상단밴드 돌파 과열">i</span></th>
               <th class="sortable py-3 px-2.5 text-right" data-sort="roe">ROE%</th>
               <th class="sortable py-3 px-2.5 text-right" data-sort="rc3">매출3Y</th>
               <th class="sortable py-3 px-2.5 text-right" data-sort="oc3">영익3Y</th>
               <th class="sortable py-3 px-2.5 text-right" data-sort="per">PER</th>
               <th class="sortable py-3 px-2.5 text-right" data-sort="pbr">PBR</th>
-              <th class="sortable py-3 pl-2.5 pr-3 text-right" data-sort="pbrp" title="10년 PBR 밴드 백분위: 25% 이하면 지난 10년 중 하위 25% 저평가 구간">10Y밴드 <span class="text-slate-500">?</span></th>
+              <th class="sortable py-3 pl-2.5 pr-3 text-right" data-sort="pbrp">10Y밴드<span class="info-dot" data-tip-title="10년 역사적 PBR 밴드" data-tip-body="현재 PBR이 지난 10년 분포 중 어디에 위치하는지 백분위 표시&#10;• 25% 이하: 지난 10년 중 하위 25% 역사적 저평가 구간">i</span></th>
             </tr>
           </thead>
           <tbody id="tableBody" class="divide-y divide-slate-800/80"></tbody>
@@ -526,6 +526,7 @@
     </div>
   </div>
 
+  <div id="customTooltip" role="tooltip"></div>
   <script src="./app.js"></script>
 </body>
 </html>

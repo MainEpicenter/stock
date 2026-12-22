@@ -313,6 +313,69 @@ tbody tr.stock-row:hover {
   background-color: var(--bg-row-hover) !important;
 }
 
+/* Sleek floating info tooltip (rendered on body so overflow-x tables never clip it) */
+.info-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  font-size: 9px;
+  font-weight: 700;
+  font-style: normal;
+  line-height: 1;
+  margin-left: 2px;
+  vertical-align: middle;
+  background: rgba(148, 163, 184, 0.18);
+  color: var(--text-muted);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  cursor: help;
+  transition: all 0.15s ease;
+}
+.info-dot:hover {
+  background: #2563eb;
+  color: #ffffff !important;
+  border-color: #60a5fa;
+}
+
+#customTooltip {
+  position: fixed;
+  z-index: 9999;
+  max-width: 280px;
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.65rem;
+  background: rgba(15, 23, 42, 0.97);
+  color: #e2e8f0;
+  border: 1px solid #3b82f6;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  font-size: 12px;
+  line-height: 1.45;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+#customTooltip.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+html.light #customTooltip {
+  background: #ffffff;
+  color: #1e293b;
+  border: 1px solid #93c5fd;
+  box-shadow: 0 10px 26px rgba(15, 23, 42, 0.15);
+}
+#customTooltip .tip-title {
+  font-weight: 700;
+  font-size: 12px;
+  color: #60a5fa;
+  margin-bottom: 0.25rem;
+}
+html.light #customTooltip .tip-title {
+  color: #1d4ed8;
+}
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
