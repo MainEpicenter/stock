@@ -489,6 +489,16 @@
     });
     state.lastFiltered = filtered;
 
+    // Update sort arrow indicators on screener headers
+    document.querySelectorAll("th.sortable:not(.sec-sort)").forEach((th) => {
+      if (!th.dataset.baseLabel) th.dataset.baseLabel = th.innerHTML;
+      const active = th.dataset.sort === state.sortKey;
+      th.classList.toggle("sort-active", active);
+      th.innerHTML = active
+        ? `${th.dataset.baseLabel} <span class="text-[10px]">${state.sortDir === "desc" ? "▼" : "▲"}</span>`
+        : th.dataset.baseLabel;
+    });
+
     $("resultCount").textContent = `${filtered.length.toLocaleString()}개 종목`;
 
     const totalPages = Math.max(1, Math.ceil(filtered.length / state.pageSize));
@@ -515,14 +525,14 @@
             <td class="py-2.5 text-center">
               <button class="star-toggle text-sm ${starred ? "text-amber-400" : "text-slate-600 hover:text-amber-300"}" data-star="${esc(x.c)}">${starred ? "★" : "☆"}</button>
             </td>
-            <td class="py-2.5 pr-3">
+            <td class="sticky-col min-w-[170px] py-2.5 pl-2 pr-3">
               <div class="flex items-center gap-1.5">
                 <span class="font-semibold text-white">${esc(x.n)}</span>
                 ${isNew ? '<span class="rounded bg-emerald-500/25 px-1 text-[10px] font-bold text-emerald-300 border border-emerald-500/50">NEW</span>' : ""}
                 ${x.rk30 > 0 ? '<span class="badge-risk rounded px-1 text-[10px]">위험</span>' : ""}
                 ${x.ps30 > 0 ? '<span class="badge-positive rounded px-1 text-[10px]">호재</span>' : ""}
               </div>
-              <div class="text-[11px] text-slate-400">${esc(x.c)} · ${esc(x.mk)}${x.sec ? " · " + esc(x.sec) : ""}${memo ? ` · <span class="text-amber-300">${esc(memo)}</span>` : ""}</div>
+              <div class="text-[11px] text-slate-400">${esc(x.c)} · ${esc(x.mk)}${x.mc ? " · " + fmtBigAmount(x.mc, x.cur) : ""}${x.sec ? " · " + esc(x.sec) : ""}${memo ? ` · <span class="text-amber-300">${esc(memo)}</span>` : ""}</div>
             </td>
             <td class="px-2.5 py-3 text-right font-semibold text-slate-100">${fmtPrice(x.p, x.cur)}</td>
             <td class="px-2.5 py-3 text-right">${pctHtml(x.r1d)}</td>
@@ -782,6 +792,15 @@
       if (av === null || av === undefined) return 1;
       if (bv === null || bv === undefined) return -1;
       return (av - bv) * dir;
+    });
+
+    document.querySelectorAll("th.sec-sort").forEach((th) => {
+      if (!th.dataset.baseLabel) th.dataset.baseLabel = th.innerHTML;
+      const active = th.dataset.secsort === state.secSortKey;
+      th.classList.toggle("sort-active", active);
+      th.innerHTML = active
+        ? `${th.dataset.baseLabel} <span class="text-[10px]">${state.secSortDir === "desc" ? "▼" : "▲"}</span>`
+        : th.dataset.baseLabel;
     });
 
     $("sectorTableBody").innerHTML = sectors.length
@@ -1054,6 +1073,15 @@
 
     state.currentModalCode = code;
     updateModalStar(code);
+
+    // Update prev/next navigation state inside detail modal
+    const navIdx = (state.lastFiltered || []).findIndex((x) => x.c === code);
+    const navTotal = (state.lastFiltered || []).length;
+    if ($("mNavPos")) {
+      $("mNavPos").textContent = navIdx >= 0 ? `${navIdx + 1} / ${navTotal}` : "-";
+      $("mPrevStock").disabled = navIdx <= 0;
+      $("mNextStock").disabled = navIdx < 0 || navIdx >= navTotal - 1;
+    }
 
     // Update URL query param for deep linking
     const url = new URL(window.location.href);
@@ -1385,12 +1413,42 @@
     }
   });
 
+  function navigateModal(delta) {
+    if ($("detailModal").classList.contains("hidden")) return;
+    const list = state.lastFiltered || [];
+    const idx = list.findIndex((x) => x.c === state.currentModalCode);
+    const nextIdx = idx + delta;
+    if (idx >= 0 && nextIdx >= 0 && nextIdx < list.length) {
+      openDetail(list[nextIdx].c);
+    }
+  }
+
+  $("mPrevStock")?.addEventListener("click", () => navigateModal(-1));
+  $("mNextStock")?.addEventListener("click", () => navigateModal(1));
+
+  // Pulse section collapse toggle (persisted)
+  function applyPulseCollapsed(collapsed) {
+    $("pulseCollapsible")?.classList.toggle("hidden", collapsed);
+    if ($("btnTogglePulse")) {
+      $("btnTogglePulse").textContent = collapsed ? "온도계 펼치기 ▼" : "온도계 접기 ▲";
+    }
+    localStorage.setItem("stock_analyzer_pulse_collapsed", collapsed ? "1" : "0");
+  }
+  applyPulseCollapsed(localStorage.getItem("stock_analyzer_pulse_collapsed") === "1");
+  $("btnTogglePulse")?.addEventListener("click", () => {
+    const isHidden = $("pulseCollapsible").classList.contains("hidden");
+    applyPulseCollapsed(!isHidden);
+  });
+
   $("mClose").addEventListener("click", closeModal);
   $("detailModal").addEventListener("click", (e) => { if (e.target === $("detailModal")) closeModal(); });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       closeModal();
       closeCompareModal();
+    } else if (!$("detailModal").classList.contains("hidden") && document.activeElement?.tagName !== "INPUT") {
+      if (e.key === "ArrowLeft") { e.preventDefault(); navigateModal(-1); }
+      else if (e.key === "ArrowRight") { e.preventDefault(); navigateModal(1); }
     }
   });
 

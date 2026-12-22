@@ -253,6 +253,34 @@ table th.sortable {
 table th.sortable:hover {
   color: #60a5fa;
 }
+table th.sort-active {
+  color: #60a5fa !important;
+}
+html.light table th.sort-active {
+  color: #1d4ed8 !important;
+}
+
+/* Sticky stock name column on horizontal scroll */
+.sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 10;
+  background-color: var(--bg-card);
+  box-shadow: 2px 0 6px rgba(0, 0, 0, 0.18);
+}
+thead .sticky-col {
+  z-index: 20;
+  background-color: var(--bg-thead);
+}
+tbody tr.stock-row:nth-child(even) .sticky-col {
+  background-color: var(--bg-card-elevated);
+}
+tbody tr.stock-row:hover .sticky-col {
+  background-color: #1c2d47;
+}
+html.light tbody tr.stock-row:hover .sticky-col {
+  background-color: #eff6ff;
+}
 
 tbody tr.stock-row {
   cursor: pointer;
