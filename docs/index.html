@@ -247,18 +247,18 @@
               <th class="w-8 py-3 text-center">★</th>
               <th class="sticky-col min-w-[170px] py-3 pl-2 pr-3">종목</th>
               <th class="sortable py-3 px-2.5 text-right" data-sort="p">현재가</th>
-              <th class="sortable py-3 px-2.5 text-right" data-sort="r1d">1일%</th>
-              <th class="sortable py-3 px-2.5 text-right" data-sort="r1m">1개월%</th>
-              <th class="sortable py-3 px-2.5 text-right" data-sort="mdd">52주MDD</th>
+              <th class="sortable py-3 px-2.5 text-right" data-sort="r1d">1일</th>
+              <th class="sortable py-3 px-2.5 text-right" data-sort="r1m">1개월</th>
+              <th class="sortable py-3 px-2.5 text-right" data-sort="mdd">52주 MDD</th>
               <th class="sortable py-3 px-2.5 text-right" data-sort="rs">RS<span class="info-dot" data-tip-title="RS (상대강도 · 0~99)" data-tip-body="최근 3·6·12개월 수익률을 시장 전체 종목 중 백분위로 환산한 점수&#10;• 80 이상: 시장보다 강한 주도주&#10;• 20 이하: 상대적 약세 (급락 역발상 후보)">i</span></th>
               <th class="sortable py-3 px-2.5 text-right" data-sort="rsi">RSI<span class="info-dot" data-tip-title="RSI (14일 상대강도지수)" data-tip-body="최근 14거래일 상승·하락 강도 비율&#10;• 30 이하: 단기 과매도 (반등 주시)&#10;• 70 이상: 단기 과매수">i</span></th>
               <th class="sortable py-3 px-2.5 text-right" data-sort="bb">%B<span class="info-dot" data-tip-title="볼린저밴드 %B" data-tip-body="20일 이평선 ±2σ 밴드 내 현재 주가 위치&#10;• 0% 이하: 하단밴드 이탈 극도 과매도&#10;• 100% 이상: 상단밴드 돌파 과열">i</span></th>
-              <th class="sortable py-3 px-2.5 text-right" data-sort="roe">ROE%</th>
-              <th class="sortable py-3 px-2.5 text-right" data-sort="rc3">매출3Y</th>
-              <th class="sortable py-3 px-2.5 text-right" data-sort="oc3">영익3Y</th>
+              <th class="sortable py-3 px-2.5 text-right" data-sort="roe">ROE (%)</th>
+              <th class="sortable py-3 px-2.5 text-right" data-sort="rc3">매출 3Y</th>
+              <th class="sortable py-3 px-2.5 text-right" data-sort="oc3">영익 3Y</th>
               <th class="sortable py-3 px-2.5 text-right" data-sort="per">PER</th>
               <th class="sortable py-3 px-2.5 text-right" data-sort="pbr">PBR</th>
-              <th class="sortable py-3 pl-2.5 pr-3 text-right" data-sort="pbrp">10Y밴드<span class="info-dot" data-tip-title="10년 역사적 PBR 밴드" data-tip-body="현재 PBR이 지난 10년 분포 중 어디에 위치하는지 백분위 표시&#10;• 25% 이하: 지난 10년 중 하위 25% 역사적 저평가 구간">i</span></th>
+              <th class="sortable py-3 pl-2.5 pr-3 text-right" data-sort="pbrp">10년 밴드<span class="info-dot" data-tip-title="10년 역사적 PBR 밴드" data-tip-body="현재 PBR이 지난 10년 분포 중 어디에 위치하는지 백분위 표시&#10;• 25% 이하: 지난 10년 중 하위 25% 역사적 저평가 구간">i</span></th>
             </tr>
           </thead>
           <tbody id="tableBody" class="divide-y divide-slate-800/80"></tbody>
@@ -282,15 +282,15 @@
           <thead class="border-b border-slate-800 text-[11px] uppercase text-slate-400">
             <tr>
               <th class="py-2.5 pr-3">섹터</th>
-              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="count">종목수</th>
-              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="avg_1d">1일%</th>
-              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="avg_1w">1주%</th>
-              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="avg_1m">1개월%</th>
-              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="avg_3m">3개월%</th>
-              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="avg_roe">평균ROE%</th>
-              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="med_per">중앙PER</th>
-              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="med_pbr">중앙PBR</th>
-              <th class="sec-sort sortable py-2.5 pl-2 text-right" data-secsort="avg_mdd">평균52주MDD</th>
+              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="count">종목 수</th>
+              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="avg_1d">1일</th>
+              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="avg_1w">1주</th>
+              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="avg_1m">1개월</th>
+              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="avg_3m">3개월</th>
+              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="avg_roe">평균 ROE (%)</th>
+              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="med_per">중앙 PER</th>
+              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="med_pbr">중앙 PBR</th>
+              <th class="sec-sort sortable py-2.5 pl-2 text-right" data-secsort="avg_mdd">평균 52주 MDD</th>
             </tr>
           </thead>
           <tbody id="sectorTableBody" class="divide-y divide-slate-800/70"></tbody>
@@ -505,12 +505,12 @@
                   <th class="px-2 py-2">영업이익</th>
                   <th class="px-2 py-2">순이익</th>
                   <th class="px-2 py-2">영업현금흐름</th>
-                  <th class="px-2 py-2">ROE%</th>
-                  <th class="px-2 py-2">영익률%</th>
-                  <th class="px-2 py-2">부채%</th>
-                  <th class="px-2 py-2">유동%</th>
-                  <th class="px-2 py-2">매출YoY</th>
-                  <th class="px-3 py-2">영익YoY</th>
+                  <th class="px-2 py-2">ROE (%)</th>
+                  <th class="px-2 py-2">영업이익률 (%)</th>
+                  <th class="px-2 py-2">부채비율 (%)</th>
+                  <th class="px-2 py-2">유동비율 (%)</th>
+                  <th class="px-2 py-2">매출 YoY</th>
+                  <th class="px-3 py-2">영익 YoY</th>
                 </tr>
               </thead>
               <tbody id="mFinBody" class="divide-y divide-slate-800/70"></tbody>
