@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StockPulse — 한·미 주식 · 재무 분석</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body class="min-h-screen antialiased pb-16">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
+    <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+      <div class="flex items-center gap-3">
+        <div class="logo-badge flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-md shadow-blue-500/25">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 17 8.5 11.5 13 15 21 7"></polyline>
+            <polyline points="16 7 21 7 21 12"></polyline>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-baseline gap-2">
+            <h1 class="text-base font-extrabold tracking-tight text-white">StockPulse</h1>
+            <span class="hidden text-xs font-medium text-slate-400 sm:inline">한·미 주식 · 재무 분석</span>
+          </div>
+          <p id="metaUpdated" class="text-[11px] text-slate-400">데이터 불러오는 중...</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="inline-flex rounded-lg border border-slate-700 bg-slate-900 p-0.5">
+          <button data-view="screener" class="view-btn active rounded-md bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white">
+            📋 스크리너
+          </button>
+          <button data-view="sectors" class="view-btn rounded-md px-3 py-1.5 text-xs font-semibold text-slate-300 hover:text-white">
+            📊 섹터별 보기
+          </button>
+          <button data-view="macro" class="view-btn rounded-md px-3 py-1.5 text-xs font-semibold text-slate-300 hover:text-white">
+            🌍 매크로 &amp; 금리
+          </button>
+        </div>
+
+        <div class="inline-flex rounded-lg border border-slate-700 bg-slate-900 p-0.5">
+          <button id="btnKR" class="country-btn active rounded-md border border-transparent px-3 py-1.5 text-xs font-semibold">
+            🇰🇷 한국
+          </button>
+          <button id="btnUS" class="country-btn rounded-md border border-transparent px-3 py-1.5 text-xs font-semibold text-slate-300">
+            🇺🇸 미국
+          </button>
+        </div>
+
+        <input
+          id="searchInput"
+          type="text"
+          placeholder="종목명 / 코드 / 섹터 검색..."
+          class="w-48 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none"
+        />
+
+        <button id="btnThemeToggle" class="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-amber-300 hover:border-blue-500" title="다크 / 라이트 모드 전환">
+          ☀️ 라이트
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl space-y-5 px-4 py-5">
+    <!-- Market Pulse: 3 Independently Collapsible Blocks -->
+    <section class="space-y-3">
+      <!-- Block 1: Major Stock Indices -->
+      <div class="space-y-2">
+        <button type="button" class="section-toggle-bar" data-collapse-key="idx">
+          <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="flex items-center gap-1.5 text-xs font-bold text-slate-200">
+              <span class="inline-block h-2 w-2 rounded-full bg-rose-400"></span>주요 주가지수
+            </span>
+            <span id="sumIdx" class="tnum hidden truncate text-xs text-slate-400"></span>
+          </div>
+          <span class="collapse-arrow shrink-0 text-[11px] font-semibold text-slate-400" data-arrow-key="idx">접기 ▲</span>
+        </button>
+        <div id="secBody_idx">
+          <div id="indexPulseGrid" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"></div>
+        </div>
+      </div>
+
+      <!-- Block 2: Global Macro / Fear / FX / Rates -->
+      <div class="space-y-2">
+        <button type="button" class="section-toggle-bar" data-collapse-key="macro">
+          <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="flex items-center gap-1.5 text-xs font-bold text-slate-200">
+              <span class="inline-block h-2 w-2 rounded-full bg-amber-400"></span>글로벌 공포 · 환율 · 금리
+            </span>
+            <span id="sumMacro" class="tnum hidden truncate text-xs text-slate-400"></span>
+          </div>
+          <span class="collapse-arrow shrink-0 text-[11px] font-semibold text-slate-400" data-arrow-key="macro">접기 ▲</span>
+        </button>
+        <div id="secBody_macro">
+          <div id="macroPulseGrid" class="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-8"></div>
+        </div>
+      </div>
+
+      <!-- Block 3: Local Market Internals -->
+      <div class="space-y-2">
+        <button type="button" class="section-toggle-bar" data-collapse-key="internal">
+          <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <span class="flex items-center gap-1.5 text-xs font-bold text-slate-200">
+              <span class="inline-block h-2 w-2 rounded-full bg-sky-400"></span>시장 내부 체력 (ADR · 이평선 · 밸류)
+            </span>
+            <span id="sumInternal" class="tnum hidden truncate text-xs text-slate-400"></span>
+          </div>
+          <span class="collapse-arrow shrink-0 text-[11px] font-semibold text-slate-400" data-arrow-key="internal">접기 ▲</span>
+        </button>
+        <div id="secBody_internal">
+          <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div class="glass-card p-3.5">
+          <div class="text-[11px] text-slate-400">기준일 / 분석 종목</div>
+          <div id="statAsOf" class="mt-0.5 text-base font-bold text-white">-</div>
+          <div id="statCount" class="text-[11px] text-slate-400">-</div>
+        </div>
+        <div class="glass-card p-3.5" data-tip-title="20일 ADR (등락비율)" data-tip-body="최근 20거래일 일별 상승종목 합 ÷ 하락종목 합 × 100&#10;• 75% 이하: 시장 과매도 (분할매수 구간)&#10;• 120% 이상: 단기 과열 (추격매수 주의)">
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <span>시장 폭 &amp; 20일 ADR <span class="info-dot">i</span></span>
+            <span id="statAdrBadge" class="rounded px-1.5 py-0.5 text-[10px]">-</span>
+          </div>
+          <div id="statBreadth" class="mt-0.5 text-base font-bold text-white">-</div>
+          <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+            <div id="breadthBar" class="h-full bg-red-400" style="width: 50%"></div>
+          </div>
+        </div>
+        <div class="glass-card p-3.5" data-tip-title="60일선 위 비율 &amp; 과매도 비율" data-tip-body="60일 이평선 위 종목 비율이 20% 이하로 떨어지면 시장 전체 패닉·과매도(역발상 분할매수) 신호입니다.">
+          <div class="text-[11px] text-slate-400">60일선 위 비율 / 과매도(RSI≤30) <span class="info-dot">i</span></div>
+          <div id="statInternals" class="mt-0.5 text-base font-bold text-white">-</div>
+          <div id="statHighLow" class="text-[11px] text-slate-400">-</div>
+        </div>
+        <div class="glass-card p-3.5" data-tip-title="시장 중앙값 PBR / PER" data-tip-body="전체 상장사의 중앙값 밸류에이션으로, 개별 종목이 아닌 시장 전체의 저평가·고평가 온도를 확인합니다.">
+          <div class="text-[11px] text-slate-400">시장 중앙값 PBR / PER <span class="info-dot">i</span></div>
+          <div id="statMedVal" class="mt-0.5 text-base font-bold text-white">-</div>
+          <div id="statAvgRet" class="text-[11px] text-slate-400">-</div>
+        </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 1: SCREENER -->
+    <section id="viewScreener" class="glass-card p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div class="flex flex-wrap gap-1.5">
+          <button data-preset="growth" class="tab-btn active rounded-lg border border-slate-700 px-3 py-1.5 text-xs font-semibold">
+            🚀 성장주
+          </button>
+          <button data-preset="fallen_quality" class="tab-btn rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-300">
+            📉 우량 급락주
+          </button>
+          <button data-preset="undervalued_band" class="tab-btn rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-300">
+            💎 10년 저평가
+          </button>
+          <button data-preset="turnaround" class="tab-btn rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-300">
+            🔄 턴어라운드
+          </button>
+          <button data-preset="watchlist" class="tab-btn rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-300">
+            ⭐ 관심 (<span id="watchCount">0</span>)
+          </button>
+          <button data-preset="all" class="tab-btn rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-300">
+            🔍 전체 / 커스텀
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Always-accessible Market & Min Market Cap Filters -->
+          <select id="fMarket" class="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-200 focus:border-blue-500 focus:outline-none">
+            <option value="">전체 시장</option>
+          </select>
+          <select id="fMinMcap" class="rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-200 focus:border-blue-500 focus:outline-none">
+            <option value="0">시총 전체</option>
+          </select>
+          <label id="lblNewOnly" class="hidden cursor-pointer items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/15 px-2 py-1 text-[11px] font-semibold text-emerald-300">
+            <input id="fNewOnly" type="checkbox" class="rounded border-emerald-600 bg-slate-900" />
+            🆕 NEW (<span id="newSigCount">0</span>)
+          </label>
+          <button id="btnExportCsv" class="rounded border border-slate-700 px-2.5 py-1 text-[11px] text-slate-300 hover:bg-slate-800" title="현재 필터 결과를 엑셀용 CSV로 다운로드">
+            📥 CSV
+          </button>
+          <span id="activeSectorChip" class="hidden items-center gap-1 rounded-full border border-blue-500/50 bg-blue-500/20 px-2.5 py-0.5 text-xs text-blue-200">
+            <span id="activeSectorName"></span>
+            <button id="clearSectorBtn" class="ml-1 font-bold hover:text-white">×</button>
+          </span>
+          <button id="btnExportWatch" class="hidden rounded border border-slate-700 px-2 py-1 text-[11px] text-slate-300 hover:bg-slate-800">백업 JSON</button>
+          <label id="lblImportWatch" class="hidden cursor-pointer rounded border border-slate-700 px-2 py-1 text-[11px] text-slate-300 hover:bg-slate-800">
+            불러오기
+            <input id="inpImportWatch" type="file" accept=".json" class="hidden" />
+          </label>
+          <div id="resultCount" class="text-xs font-medium text-slate-400">0개 종목</div>
+        </div>
+      </div>
+
+      <p id="presetDesc" class="mt-2 text-xs text-slate-400"></p>
+
+      <!-- Custom Filter Controls + Saved Custom Presets -->
+      <div id="customFilters" class="mt-3 hidden space-y-2.5 rounded-lg border border-slate-800 bg-slate-950/60 p-3">
+        <div class="grid grid-cols-2 gap-2.5 md:grid-cols-7">
+          <label class="text-xs text-slate-400">
+            최소 ROE (%)
+            <input id="fMinRoe" type="number" step="1" placeholder="예: 10" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white" />
+          </label>
+          <label class="text-xs text-slate-400">
+            최대 52주 MDD (%)
+            <input id="fMaxMdd" type="number" step="5" placeholder="예: -20" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white" />
+          </label>
+          <label class="text-xs text-slate-400">
+            최대 10Y PBR 밴드(%)
+            <input id="fMaxPbrPct" type="number" step="5" placeholder="예: 30" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white" />
+          </label>
+          <label class="text-xs text-slate-400">
+            최소 RS (0~99)
+            <input id="fMinRs" type="number" step="5" placeholder="예: 70" class="mt-1 w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-white" />
+          </label>
+          <label class="flex items-center gap-1.5 pt-4 text-xs text-slate-300">
+            <input id="fOcfPos" type="checkbox" class="rounded border-slate-600 bg-slate-800" />
+            영업현금흐름(+)
+          </label>
+          <label class="flex items-center gap-1.5 pt-4 text-xs text-slate-300">
+            <input id="fExclFin" type="checkbox" checked class="rounded border-slate-600 bg-slate-800" />
+            금융·스팩 제외
+          </label>
+          <label class="flex items-center gap-1.5 pt-4 text-xs text-slate-300">
+            <input id="fExclRisk" type="checkbox" checked class="rounded border-slate-600 bg-slate-800" />
+            위험·잠식 제외
+          </label>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 border-t border-slate-800/80 pt-2 text-xs">
+          <button id="btnSavePreset" class="rounded border border-blue-500/60 bg-blue-600/20 px-2.5 py-1 text-[11px] font-semibold text-blue-300 hover:bg-blue-600/35">
+            💾 현재 조건 저장
+          </button>
+          <button id="btnResetCustom" class="rounded border border-slate-700 px-2 py-1 text-[11px] text-slate-400 hover:bg-slate-800">초기화</button>
+          <div id="savedPresetsBar" class="flex flex-wrap items-center gap-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Screener Table -->
+      <div class="mt-3 overflow-x-auto rounded-lg border border-slate-800">
+        <table class="tnum w-full text-left text-[13px]">
+          <thead class="border-b border-slate-700 text-[12px] font-semibold text-slate-300">
+            <tr>
+              <th class="w-8 py-3 text-center" title="최대 4개 종목 체크 후 하단 비교 바에서 수익률·재무 비교">비교</th>
+              <th class="w-8 py-3 text-center">★</th>
+              <th class="sticky-col min-w-[170px] py-3 pl-2 pr-3">종목</th>
+              <th class="sortable py-3 px-2.5 text-right" data-sort="p">현재가</th>
+              <th class="sortable py-3 px-2.5 text-right" data-sort="r1d">1일</th>
+              <th class="sortable py-3 px-2.5 text-right" data-sort="r1m">1개월</th>
+              <th class="sortable py-3 px-2.5 text-right" data-sort="mdd">52주 MDD</th>
+              <th class="sortable py-3 px-2.5 text-right" data-sort="rs">RS<span class="info-dot" data-tip-title="RS (상대강도 · 0~99)" data-tip-body="최근 3·6·12개월 수익률을 시장 전체 종목 중 백분위로 환산한 점수&#10;• 80 이상: 시장보다 강한 주도주&#10;• 20 이하: 상대적 약세 (급락 역발상 후보)">i</span></th>
+              <th class="sortable py-3 px-2.5 text-right" data-sort="rsi">RSI<span class="info-dot" data-tip-title="RSI (14일 상대강도지수)" data-tip-body="최근 14거래일 상승·하락 강도 비율&#10;• 30 이하: 단기 과매도 (반등 주시)&#10;• 70 이상: 단기 과매수">i</span></th>
+              <th class="sortable py-3 px-2.5 text-right" data-sort="bb">%B<span class="info-dot" data-tip-title="볼린저밴드 %B" data-tip-body="20일 이평선 ±2σ 밴드 내 현재 주가 위치&#10;• 0% 이하: 하단밴드 이탈 극도 과매도&#10;• 100% 이상: 상단밴드 돌파 과열">i</span></th>
+              <th class="sortable py-3 px-2.5 text-right" data-sort="roe">ROE (%)</th>
+              <th class="sortable py-3 px-2.5 text-right" data-sort="rc3">매출 3Y</th>
+              <th class="sortable py-3 px-2.5 text-right" data-sort="oc3">영익 3Y</th>
+              <th class="sortable py-3 px-2.5 text-right" data-sort="per">PER</th>
+              <th class="sortable py-3 px-2.5 text-right" data-sort="pbr">PBR</th>
+              <th class="sortable py-3 pl-2.5 pr-3 text-right" data-sort="pbrp">10년 밴드<span class="info-dot" data-tip-title="10년 역사적 PBR 밴드" data-tip-body="현재 PBR이 지난 10년 분포 중 어디에 위치하는지 백분위 표시&#10;• 25% 이하: 지난 10년 중 하위 25% 역사적 저평가 구간">i</span></th>
+            </tr>
+          </thead>
+          <tbody id="tableBody" class="divide-y divide-slate-800/80"></tbody>
+        </table>
+      </div>
+      <div id="paginationBar" class="mt-3 flex items-center justify-between text-xs text-slate-400"></div>
+    </section>
+
+    <!-- VIEW 2: SECTORS -->
+    <section id="viewSectors" class="glass-card hidden p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-sm font-bold text-white">📊 섹터별 강약 &amp; 펀더멘털 모아보기</h2>
+          <p class="text-xs text-slate-400">원하는 섹터를 클릭하면 해당 섹터 종목만 모아서 바로 스크리닝합니다.</p>
+        </div>
+        <div id="sectorCountLabel" class="text-xs text-slate-400">-</div>
+      </div>
+
+      <div class="mt-3 overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="border-b border-slate-800 text-[11px] uppercase text-slate-400">
+            <tr>
+              <th class="py-2.5 pr-3">섹터</th>
+              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="count">종목 수</th>
+              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="avg_1d">1일</th>
+              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="avg_1w">1주</th>
+              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="avg_1m">1개월</th>
+              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="avg_3m">3개월</th>
+              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="avg_roe">평균 ROE (%)</th>
+              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="med_per">중앙 PER</th>
+              <th class="sec-sort sortable py-2.5 px-2 text-right" data-secsort="med_pbr">중앙 PBR</th>
+              <th class="sec-sort sortable py-2.5 pl-2 text-right" data-secsort="avg_mdd">평균 52주 MDD</th>
+            </tr>
+          </thead>
+          <tbody id="sectorTableBody" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- VIEW 3: MACRO & RATES -->
+    <section id="viewMacro" class="hidden space-y-4">
+      <div class="glass-card flex flex-wrap items-center justify-between gap-2 p-4">
+        <div>
+          <h2 class="text-sm font-bold text-white">🌍 주가지수 · 미국/한국 금리 · 매크로 심리 (10년 추이)</h2>
+          <p class="text-xs text-slate-400">KOSPI/KOSDAQ · S&amp;P500/NASDAQ · 미국·한국 국채금리 · VIX · CNN Fear &amp; Greed</p>
+        </div>
+        <div class="inline-flex gap-1">
+          <button data-mrange="365" class="mrange-btn rounded border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-800">1년</button>
+          <button data-mrange="1095" class="mrange-btn rounded border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-800">3년</button>
+          <button data-mrange="3650" class="mrange-btn active rounded border border-blue-500 bg-blue-600 px-2.5 py-1 text-xs text-white">10년 전체</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div class="glass-card p-4">
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs font-bold text-white">🇰🇷 한국 주가지수 10년 추이</h3>
+            <div class="flex gap-3 text-[11px]">
+              <span class="text-rose-400">● KOSPI (좌)</span>
+              <span class="text-sky-400">● KOSDAQ (우)</span>
+            </div>
+          </div>
+          <div id="chartKrIndex" class="h-64 w-full rounded-lg border border-slate-800 bg-slate-950"></div>
+        </div>
+
+        <div class="glass-card p-4">
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs font-bold text-white">🇺🇸 미국 주가지수 10년 추이</h3>
+            <div class="flex gap-3 text-[11px]">
+              <span class="text-emerald-400">● S&amp;P 500 (좌)</span>
+              <span class="text-amber-400">● NASDAQ (우)</span>
+            </div>
+          </div>
+          <div id="chartUsIndex" class="h-64 w-full rounded-lg border border-slate-800 bg-slate-950"></div>
+        </div>
+
+        <div class="glass-card p-4">
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs font-bold text-white">🇺🇸 미국 국채금리 추이 (%)</h3>
+            <div class="flex gap-3 text-[11px]">
+              <span class="text-amber-400">● 3M(기준근사)</span>
+              <span class="text-sky-400">● 국채 2년</span>
+              <span class="text-rose-400">● 국채 10년</span>
+            </div>
+          </div>
+          <div id="chartUsRates" class="h-64 w-full rounded-lg border border-slate-800 bg-slate-950"></div>
+        </div>
+
+        <div class="glass-card p-4">
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs font-bold text-white">🇰🇷 한국 국고채 &amp; 한·미 10Y 금리차 (%)</h3>
+            <div class="flex gap-3 text-[11px]">
+              <span class="text-emerald-400">● 한국 국고3Y</span>
+              <span class="text-sky-400">● 한국 국고10Y</span>
+              <span class="text-amber-400">● 미국 3M</span>
+              <span class="text-purple-400">● 한-미 10Y차</span>
+            </div>
+          </div>
+          <div id="chartKrRates" class="h-64 w-full rounded-lg border border-slate-800 bg-slate-950"></div>
+        </div>
+
+        <div class="glass-card p-4">
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs font-bold text-white">😨 공포·신용 사이클 (VIX / 신용스트레스 / 원·달러)</h3>
+            <div class="flex gap-3 text-[11px]">
+              <span class="text-rose-400">● VIX (좌)</span>
+              <span class="text-amber-400">● IEF/HYG×100 (좌)</span>
+              <span class="text-sky-400">● USD/KRW (우)</span>
+            </div>
+          </div>
+          <div id="chartFearCredit" class="h-64 w-full rounded-lg border border-slate-800 bg-slate-950"></div>
+        </div>
+
+        <div class="glass-card p-4">
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs font-bold text-white">⚙️ 경기·반도체 선행지표 (SOX &amp; 구리/금 비율)</h3>
+            <div class="flex gap-3 text-[11px]">
+              <span class="text-emerald-400">● 필라델피아 반도체 SOX (좌)</span>
+              <span class="text-amber-400">● 구리÷금 ×1000 (우)</span>
+            </div>
+          </div>
+          <div id="chartCycle" class="h-64 w-full rounded-lg border border-slate-800 bg-slate-950"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="mx-auto max-w-7xl border-t border-slate-800/80 px-4 py-6 text-center text-xs text-slate-500">
+    KRX · 금감원 OpenDART · 미국 SEC EDGAR 공식 데이터 기준이며 투자 조언이 아닙니다.
+  </footer>
+
+  <!-- Floating Compare Tray -->
+  <div id="compareTray" class="fixed bottom-4 left-1/2 z-40 hidden -translate-x-1/2 items-center gap-3 rounded-full border border-blue-500/60 bg-slate-900/95 px-4 py-2 shadow-2xl backdrop-blur">
+    <span class="text-xs font-semibold text-blue-300">⚖️ 비교 선택 (<span id="compareCount">0</span>/4):</span>
+    <div id="compareChips" class="flex flex-wrap gap-1.5 text-xs"></div>
+    <button id="btnOpenCompare" class="rounded-full bg-blue-600 px-3.5 py-1 text-xs font-bold text-white hover:bg-blue-500 disabled:opacity-40">비교하기</button>
+    <button id="btnClearCompare" class="text-xs text-slate-400 hover:text-white">초기화</button>
+  </div>
+
+  <!-- Compare Modal -->
+  <div id="compareModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 backdrop-blur-sm">
+    <div class="glass-card flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden border-slate-700 bg-slate-900">
+      <div class="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
+        <div>
+          <h2 class="text-base font-bold text-white">⚖️ 종목 나란히 비교 (수익률 정규화 &amp; 펀더멘털)</h2>
+          <p class="text-xs text-slate-400">선택 기간 시작일 = 100 기준 누적 수익률 비교</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="inline-flex gap-1">
+            <button data-crange="90" class="crange-btn rounded border border-slate-700 px-2 py-0.5 text-[11px] text-slate-300">3개월</button>
+            <button data-crange="365" class="crange-btn rounded border border-slate-700 px-2 py-0.5 text-[11px] text-slate-300">1년</button>
+            <button data-crange="1095" class="crange-btn active rounded border border-blue-500 bg-blue-600 px-2 py-0.5 text-[11px] text-white">3년</button>
+            <button data-crange="3650" class="crange-btn rounded border border-slate-700 px-2 py-0.5 text-[11px] text-slate-300">10년</button>
+          </div>
+          <button id="cClose" class="rounded-lg border border-slate-700 px-3 py-1 text-xs text-slate-300 hover:bg-slate-800">닫기</button>
+        </div>
+      </div>
+      <div class="flex-1 space-y-4 overflow-y-auto p-5">
+        <div id="compareLegend" class="flex flex-wrap gap-4 text-xs"></div>
+        <div id="compareChartContainer" class="h-72 w-full rounded-lg border border-slate-800 bg-slate-950"></div>
+        <div class="overflow-x-auto rounded-lg border border-slate-800">
+          <table id="compareTable" class="w-full text-right text-xs"></table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stock Detail Modal -->
+  <div id="detailModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-3 backdrop-blur-sm">
+    <div class="glass-card flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden border-slate-700 bg-slate-900">
+      <div class="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
+        <div>
+          <div class="flex items-center gap-2">
+            <button id="mStarBtn" class="text-xl leading-none text-slate-500 hover:text-amber-400" title="관심종목 토글">☆</button>
+            <h2 id="mTitle" class="text-lg font-bold text-white">-</h2>
+            <span id="mBadge" class="rounded bg-slate-800 px-2 py-0.5 text-xs text-slate-300">-</span>
+          </div>
+          <p id="mSub" class="text-xs text-slate-400">-</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <div class="inline-flex items-center rounded-lg border border-slate-700 bg-slate-950/60">
+            <button id="mPrevStock" class="px-2 py-1 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-35" title="이전 종목 (키보드 ←)">◀</button>
+            <span id="mNavPos" class="px-2 text-[11px] text-slate-400">-</span>
+            <button id="mNextStock" class="px-2 py-1 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-35" title="다음 종목 (키보드 →)">▶</button>
+          </div>
+          <button id="mCopyLink" class="rounded-lg border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-800">🔗 링크 복사</button>
+          <button id="mClose" class="rounded-lg border border-slate-700 px-3 py-1 text-xs text-slate-300 hover:bg-slate-800">닫기 (ESC)</button>
+        </div>
+      </div>
+
+      <div class="flex-1 space-y-5 overflow-y-auto p-5">
+        <!-- Watchlist Memo Bar -->
+        <div class="flex flex-wrap items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/70 p-2.5 text-xs">
+          <span class="font-semibold text-amber-400">📝 내 메모:</span>
+          <input id="mMemoInput" type="text" placeholder="목표 매수가, 투자 아이디어 메모 (브라우저 자동 저장)..." class="flex-1 rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs text-white focus:border-blue-500 focus:outline-none" />
+          <button id="mMemoSave" class="rounded bg-blue-600 px-3 py-1 text-xs font-semibold text-white hover:bg-blue-500">저장</button>
+        </div>
+
+        <!-- Chart Controls + MA Toggles + Container -->
+        <div>
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-3 text-[11px]">
+              <span class="font-semibold text-slate-300">수정주가 · 거래량</span>
+              <label class="flex cursor-pointer items-center gap-1 text-amber-400"><input id="ma20Toggle" type="checkbox" checked /> MA20</label>
+              <label class="flex cursor-pointer items-center gap-1 text-emerald-400"><input id="ma60Toggle" type="checkbox" checked /> MA60</label>
+              <label class="flex cursor-pointer items-center gap-1 text-sky-400"><input id="ma120Toggle" type="checkbox" checked /> MA120</label>
+              <label class="flex cursor-pointer items-center gap-1 text-purple-400"><input id="ma240Toggle" type="checkbox" /> MA240</label>
+            </div>
+            <div class="inline-flex gap-1">
+              <button data-range="90" class="range-btn rounded border border-slate-700 px-2 py-0.5 text-[11px] text-slate-300 hover:bg-slate-800">3개월</button>
+              <button data-range="365" class="range-btn rounded border border-slate-700 px-2 py-0.5 text-[11px] text-slate-300 hover:bg-slate-800">1년</button>
+              <button data-range="1095" class="range-btn rounded border border-slate-700 px-2 py-0.5 text-[11px] text-slate-300 hover:bg-slate-800">3년</button>
+              <button data-range="3650" class="range-btn active rounded border border-blue-500 bg-blue-600 px-2 py-0.5 text-[11px] text-white">10년 전체</button>
+            </div>
+          </div>
+          <div id="chartContainer" class="h-80 w-full rounded-lg border border-slate-800 bg-slate-950"></div>
+        </div>
+
+        <!-- KPI Grid -->
+        <div id="mKpis" class="grid grid-cols-2 gap-2.5 sm:grid-cols-4 md:grid-cols-6"></div>
+
+        <!-- 10-Year Financials Visual Bar Chart -->
+        <div>
+          <div class="mb-2 flex items-center justify-between">
+            <h3 class="text-xs font-semibold text-slate-300">10년 매출 · 영업이익 · ROE 추이</h3>
+            <div class="flex gap-3 text-[11px]">
+              <span class="text-blue-400">■ 매출</span>
+              <span class="text-emerald-400">■ 영업이익</span>
+              <span class="text-amber-400">● ROE(%)</span>
+            </div>
+          </div>
+          <div id="mFinChart" class="w-full overflow-x-auto rounded-lg border border-slate-800 bg-slate-950 p-3"></div>
+        </div>
+
+        <!-- 10-Year Financials Table -->
+        <div>
+          <h3 class="mb-2 text-xs font-semibold text-slate-300">10년 연간 재무제표 상세 (연결 우선)</h3>
+          <div class="overflow-x-auto rounded-lg border border-slate-800">
+            <table class="w-full text-right text-xs">
+              <thead class="bg-slate-950 text-[11px] text-slate-400">
+                <tr>
+                  <th class="px-3 py-2 text-left">연도</th>
+                  <th class="px-2 py-2">매출</th>
+                  <th class="px-2 py-2">영업이익</th>
+                  <th class="px-2 py-2">순이익</th>
+                  <th class="px-2 py-2">영업현금흐름</th>
+                  <th class="px-2 py-2">ROE (%)</th>
+                  <th class="px-2 py-2">영업이익률 (%)</th>
+                  <th class="px-2 py-2">부채비율 (%)</th>
+                  <th class="px-2 py-2">유동비율 (%)</th>
+                  <th class="px-2 py-2">매출 YoY</th>
+                  <th class="px-3 py-2">영익 YoY</th>
+                </tr>
+              </thead>
+              <tbody id="mFinBody" class="divide-y divide-slate-800/70"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Disclosures (KR DART) -->
+        <div id="mDiscSection">
+          <h3 class="mb-2 text-xs font-semibold text-slate-300">최근 DART 주요 공시 (클릭 시 원문 이동)</h3>
+          <div id="mDiscList" class="space-y-1.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="customTooltip" role="tooltip"></div>
+  <script src="./app.js"></script>
+</body>
+</html>
