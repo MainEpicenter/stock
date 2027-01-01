@@ -22,7 +22,7 @@ LOG_FILE="${PROJECT_DIR}/logs/dart_10y_$(date +%Y%m%d_%H%M%S).log"
 
 CMD="cd ${PROJECT_DIR} && \
 .venv/bin/python -m src.collector.cli sync-dart-corps 2>&1 | tee -a ${LOG_FILE} && \
-.venv/bin/python -m src.collector.cli fetch-dart-raw --start-year 2016 --end-year 2025 --quarter-year 2026 --disc-days 365 2>&1 | tee -a ${LOG_FILE} && \
+.venv/bin/python -m src.collector.cli fetch-dart-raw --start-year 2016 --end-year 2026 --quarter-year 2026 --disc-days 365 2>&1 | tee -a ${LOG_FILE} && \
 .venv/bin/python -m src.collector.cli parse-dart-raw 2>&1 | tee -a ${LOG_FILE} && \
 .venv/bin/python -m src.collector.cli status 2>&1 | tee -a ${LOG_FILE}; \
 echo '=== DART 10년 수집/파싱 종료 (창을 닫으려면 exit 입력) ==='; exec bash"

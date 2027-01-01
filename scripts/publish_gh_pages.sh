@@ -9,6 +9,14 @@ cd "${PROJECT_DIR}"
 echo "=== [1/3] 지표 계산 (compute-metrics) ==="
 .venv/bin/python -m src.collector.cli compute-metrics
 
+METRICS_CNT="$(.venv/bin/python -c "from src.db.connection import db_session
+with db_session() as c:
+    print(c.execute('SELECT COUNT(*) FROM daily_metrics').fetchone()[0])")"
+if [ "${METRICS_CNT}" -lt 2000 ]; then
+  echo "[ABORT] daily_metrics 종목 수(${METRICS_CNT})가 2,000 미만이어서 gh-pages 덮어쓰기를 중단합니다."
+  exit 1
+fi
+
 echo "=== [2/3] GitHub Pages 정적 JSON 생성 (docs/data/, country=${COUNTRY_ARG:-ALL}) ==="
 if [ -n "${COUNTRY_ARG}" ]; then
   .venv/bin/python -m src.collector.cli export-web-data --country "${COUNTRY_ARG}"
