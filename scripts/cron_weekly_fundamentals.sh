@@ -32,5 +32,6 @@ fi
   fi
 
   ./scripts/publish_gh_pages.sh
+  ./scripts/backup_gdrive.sh --weekly || true
   echo "=== [$(date '+%Y-%m-%d %H:%M:%S')] 주간 재무제표 갱신 종료 ==="
 } >> "${LOG_FILE}" 2>&1

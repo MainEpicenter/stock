@@ -21,6 +21,7 @@ fi
   .venv/bin/python -m src.collector.cli sync-disclosures --days 3
   .venv/bin/python -m src.collector.cli sync-macro --years 10
   ./scripts/publish_gh_pages.sh KR
+  ./scripts/backup_gdrive.sh --daily || true
   find "${PROJECT_DIR}/logs" -name "*.log" -mtime +30 -delete 2>/dev/null || true
   echo "=== [$(date '+%Y-%m-%d %H:%M:%S')] 한국 장 마감 자동 업데이트 종료 ==="
 } >> "${LOG_FILE}" 2>&1
