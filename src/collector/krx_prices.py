@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+import re
 import sys
 import time
 
 import FinanceDataReader as fdr
+import httpx
 import pandas as pd
 
 from src.config import PRICE_BACKFILL_DAYS, REQUEST_DELAY_SEC
@@ -170,28 +172,57 @@ def sync_stock_list(markets: tuple[str, ...] = ("KOSPI", "KOSDAQ")) -> int:
         raise
 
 
+NAVER_FCHART_URL = "https://fchart.stock.naver.com/sise.nhn"
+_ITEM_DATA_RE = re.compile(r'data="([^"]+)"')
+
+
 def _fetch_adjusted_ohlcv(
     stock_id: int, stock_code: str, start_date: str, retries: int = 3
 ) -> list[tuple]:
-    """Fetch adjusted daily OHLCV via FinanceDataReader and pack into compact integer tuples."""
+    """
+    Fetch adjusted daily OHLCV directly from Naver Finance fchart XML API
+    (fast, zero-pandas, reliable even when FinanceDataReader Naver reader breaks).
+    """
+    start_dt = datetime.strptime(start_date, "%Y-%m-%d").date()
+    start_int = _date_to_int(start_dt)
+    delta_days = max(10, (date.today() - start_dt).days)
+    count = min(3000, max(30, int(delta_days * 0.75) + 30))
+
     last_err: Exception | None = None
     for attempt in range(1, retries + 1):
         try:
-            df = fdr.DataReader(stock_code, start_date)
-            if df is None or df.empty:
-                return []
+            with httpx.Client(timeout=15.0) as client:
+                resp = client.get(
+                    NAVER_FCHART_URL,
+                    params={
+                        "symbol": stock_code,
+                        "timeframe": "day",
+                        "count": str(count),
+                        "requestType": "0",
+                    },
+                    headers={"User-Agent": "Mozilla/5.0"},
+                )
+                resp.raise_for_status()
 
+            text = resp.content.decode("euc-kr", errors="ignore")
             rows: list[tuple] = []
-            for idx, row in df.iterrows():
-                ts = pd.Timestamp(idx)
-                trade_date_int = ts.year * 10000 + ts.month * 100 + ts.day
-                close = _to_int(row.get("Close"))
+            for raw in _ITEM_DATA_RE.findall(text):
+                parts = raw.split("|")
+                if len(parts) < 6:
+                    continue
+                try:
+                    trade_date_int = int(parts[0])
+                    if trade_date_int < start_int:
+                        continue
+                    open_p = int(parts[1]) if parts[1] != "null" else None
+                    high_p = int(parts[2]) if parts[2] != "null" else None
+                    low_p = int(parts[3]) if parts[3] != "null" else None
+                    close = int(parts[4]) if parts[4] != "null" else None
+                    volume = int(parts[5]) if parts[5] != "null" else 0
+                except ValueError:
+                    continue
                 if close is None or close <= 0:
                     continue
-                open_p = _to_int(row.get("Open"))
-                high_p = _to_int(row.get("High"))
-                low_p = _to_int(row.get("Low"))
-                volume = _to_int(row.get("Volume"))
                 rows.append((stock_id, trade_date_int, open_p, high_p, low_p, close, volume))
 
             return rows
@@ -290,25 +321,21 @@ def backfill_prices(
                         _upsert_price_rows(conn, rows)
                         min_dt = rows[0][1]
                         max_dt = rows[-1][1]
-                    else:
-                        min_dt = None
-                        max_dt = None
-
-                    conn.execute(
-                        """
-                        INSERT INTO price_backfill_state (
-                            stock_id, target_start_date, min_trade_date, max_trade_date,
-                            rows_count, completed_at
-                        ) VALUES (?, ?, ?, ?, ?, ?)
-                        ON CONFLICT(stock_id) DO UPDATE SET
-                            target_start_date = excluded.target_start_date,
-                            min_trade_date = excluded.min_trade_date,
-                            max_trade_date = excluded.max_trade_date,
-                            rows_count = excluded.rows_count,
-                            completed_at = excluded.completed_at
-                        """,
-                        (stock_id, target_start_int, min_dt, max_dt, len(rows), now),
-                    )
+                        conn.execute(
+                            """
+                            INSERT INTO price_backfill_state (
+                                stock_id, target_start_date, min_trade_date, max_trade_date,
+                                rows_count, completed_at
+                            ) VALUES (?, ?, ?, ?, ?, ?)
+                            ON CONFLICT(stock_id) DO UPDATE SET
+                                target_start_date = excluded.target_start_date,
+                                min_trade_date = excluded.min_trade_date,
+                                max_trade_date = excluded.max_trade_date,
+                                rows_count = excluded.rows_count,
+                                completed_at = excluded.completed_at
+                            """,
+                            (stock_id, target_start_int, min_dt, max_dt, len(rows), now),
+                        )
 
                 total_rows += len(rows)
                 succeeded += 1
